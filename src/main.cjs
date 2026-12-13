@@ -51,11 +51,17 @@ async function daylight(place) {
   return value;
 }
 
-ipcMain.handle('neo:settings', () => ({ ...read(settings), version:app.getVersion() }));
-ipcMain.handle('neo:save', (_e, prefs) => {
+const village = import('./village.mjs');
+ipcMain.handle('neo:settings', async () => {
+  const prefs=read(settings);
+  return {...prefs,...(await village).harborSettings(prefs),version:app.getVersion()};
+});
+ipcMain.handle('neo:save', async (_e, prefs) => {
   const data = {
+    ...(await village).harborSettings(prefs),
     forecast: ['clear','overcast','fog','squall','drizzle','rain','gale','thunder'].includes(prefs?.forecast)?prefs.forecast:'auto',
     harborClock: true,
+    daySpeed: ['auto','cycle','cycle10'].includes(prefs?.daySpeed)?prefs.daySpeed:'cycle',
     mode: ['auto','cycle','cycle10','sunset', 'emerald', 'cobalt', 'ember'].includes(prefs?.mode) ? prefs.mode : 'cycle',
     location: text(prefs?.location, 150),
     project: validId(prefs?.project) ? prefs.project : '',
@@ -146,31 +152,41 @@ ipcMain.handle('neo:artifact', async (_e, id, relative) => {
   if (!scoped || scoped.startsWith('..') || path.isAbsolute(scoped)) throw new Error('Artifact is outside the project');
   shell.showItemInFolder(target);
 });
-let tray;
-if (process.platform === 'win32') app.setAppUserModelId('com.neoswarm.observatory');
-app.whenReady().then(() => {
+let tray, quitting=false;
+const windows=process.platform==='win32';
+if (windows) app.setAppUserModelId('com.neoswarm.observatory');
+if (windows && !app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(() => {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'harbor.ico'));
   const window = new BrowserWindow({
     icon, width: 1450, height: 930, minWidth: 730, minHeight: 600, backgroundColor: '#10121d', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
-  if (process.platform === 'win32') {
+  if (windows) {
     const show = () => {
+      if (quitting || window.isDestroyed()) return;
       if (window.isMinimized()) window.restore();
       window.show();
       window.focus();
     };
+    app.on('second-instance', show);
     tray = new Tray(icon);
-    tray.setToolTip('NeoSwarm · Harbor');
+    tray.setToolTip('NeoSwarm · Right-click to open or exit');
     tray.on('click', show);
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Open harbor', click: show },
+      { label: 'Open NeoSwarm', click: show },
       { type: 'separator' },
-      { label: 'Quit NeoSwarm', click: () => app.quit() }
+      { label: 'Exit NeoSwarm', click: () => app.quit() }
     ]));
+    window.on('session-end', () => { quitting=true; });
+    window.on('close', event => {
+      if (quitting || tray.isDestroyed()) return;
+      event.preventDefault();
+      window.hide();
+    });
     window.once('closed', () => tray.destroy());
   }
   window.loadFile(path.join(__dirname, 'index.html'));
 });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => codex?.stop());
+app.on('before-quit', () => { quitting=true; codex.stop(); });

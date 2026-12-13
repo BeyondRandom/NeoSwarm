@@ -114,3 +114,124 @@ test('live thread fallback yields to an observed timed wait',()=>{
   assert.deepEqual(crewCounts([{chats:[chat],workers:[]}],0),{working:1,resting:0});
   assert.deepEqual(crewCounts([{chats:[{...chat,observed:true}],workers:[{id:'root',waitUntil:10}]}],0),{working:0,resting:1});
 });
+
+import {growWorkshop,harborSettings,capacities,retentionHours} from '../src/village.mjs';
+test('saved harbor settings validate old files and every capacity and retention combination',()=>{
+  assert.deepEqual(capacities,[1,2,3,4,5,6,7,8,9,10,11,12]);
+  assert.deepEqual(harborSettings({capacity:-1,retention:null}),{capacity:5,retention:48});
+  const now=1000*3600000;
+  const list=Array.from({length:36},(_,i)=>({key:i,last:now-i*24*3600000}));
+  for(const capacity of capacities)for(const retention of retentionHours){
+    const prefs=harborSettings(JSON.parse(JSON.stringify({capacity,retention})));
+    const displayed=berths([...list].reverse(),now,prefs);
+    assert.deepEqual(displayed,list.slice(0,Math.min(capacity||36,retention?retention/24:36)));
+    const protectedList=list.slice(0,30).map((p,i)=>({...p,last:0,live:i%2===0,nextCheck:{at:now+1}}));
+    assert.equal(berths(protectedList,now,prefs).length,12);
+  }
+});
+const samples=(n,type='chat',text='Harbor sketches')=>buildingSignals({turns:[{items:[
+  {type:'userMessage',content:[{type:'text',text}]},
+  ...Array.from({length:n},(_,i)=>type==='chat'?{type:'agentMessage',text:text+i}:{type:'commandExecution',command:'npm test '+i})
+]}]});
+test('foundations survive new threads, growth, restarts and replayed or incomplete snapshots',()=>{
+  assert.equal(growWorkshop('x',{}).state,undefined);
+  const start=growWorkshop('x',{z:samples(1)});
+  const next=growWorkshop('x',{z:samples(7)},start.state);
+  assert.equal(next.plan.additions[0].station,'chat');
+  const later=growWorkshop('x',{a:samples(32,'test'),z:samples(7)},JSON.parse(JSON.stringify(next.state)));
+  assert.deepEqual(later.plan.additions[0],next.plan.additions[0]);
+  assert.equal(later.plan.additions.at(-1).station,'test');
+  assert.deepEqual(later.plan.blocks,start.plan.blocks);
+  assert.deepEqual(later.plan.rear,start.plan.rear);
+  assert.equal(later.plan.seed,start.plan.seed);
+  for(const threads of [{z:samples(1)},{z:samples(7),a:samples(32,'test')}]){
+    assert.equal(growWorkshop('x',threads,later.state).plan.signature,later.plan.signature);
+  }
+});
+test('new message content shapes each extension and the cap keeps evolving at maximum height',()=>{
+  const start=growWorkshop('x',{a:samples(1)});
+  const extend=(n,text,state=start.state)=>growWorkshop('x',{a:samples(n,'chat',text)},state);
+  const a=extend(7,'Shell'),b=extend(7,'Tide');
+  assert.notEqual(a.plan.signature,b.plan.signature);
+  const tall=extend(650,'Shell',a.state),final=extend(800,'Shell',tall.state);
+  assert.equal(final.plan.additions.length,10);
+  assert.deepEqual(tall.plan.additions.slice(0,-1),final.plan.additions.slice(0,-1));
+  assert.notEqual(final.plan.signature,tall.plan.signature);
+});
+test('roof lifts above fixed room geometry for every activity type',async()=>{
+  const {T,building}=await import('../src/geometry.js');
+  const start=growWorkshop('x',{a:samples(1)});
+  const grown=growWorkshop('x',{a:samples(650)},start.state);
+  const roomParts=h=>h.room.children.filter(c=>c.isInstancedMesh).map(c=>Array.from(c.instanceMatrix.array));
+  const reference=roomParts(building(new T.Group(),start.plan));
+  for(const station of ['test','chat','build','review','research','dock']){
+    const plan={...grown.plan,additions:grown.plan.additions.map(a=>({...a,station}))};
+    const h=building(new T.Group(),plan,0);
+    assert.deepEqual(roomParts(h),reference);
+    assert.ok(h.lifts.length>0);
+    assert.ok(h.lifts.every(l=>l.added>0&&l.fixed===0));
+    h.node.traverse(c=>{if(c.isInstancedMesh)assert.ok(c.instanceMatrix.array.every(Number.isFinite));});
+    assert.equal(building(new T.Group(),plan).lifts.length,0);
+  }
+});
+
+test('staggered courses vary in width and keep substantial support from the floor below',async()=>{
+  const {setback}=await import('../src/geometry.js');
+  const centers=new Set();
+  for(let n=1;n<=80;n++){
+    const plan=blueprint('x',{a:samples(n,'test','Post office '+n+' near the river')});
+    for(const block of plan.blocks){
+      let prev={x:block.x,z:(block.z+.48)/.82,w:block.w,d:block.d/.82};
+      for(let i=0;i<10;i++){
+        const next=setback(block,prev,Math.imul(n+i*17,2654435761)>>>0);
+        for(const [axis,size] of [['x','w'],['z','d']]){
+          const overlap=(prev[size]+next[size])/2-Math.abs(prev[axis]-next[axis]);
+          assert.ok(overlap>=Math.min(prev[size],next[size])*.65);
+        }
+        assert.ok(Math.abs(next.x)+next.w/2<=4.97);
+        assert.ok(Math.abs(next.z*.82-.48)+next.d*.41<=2.89);
+        centers.add(next.x);
+        prev=next;
+      }
+    }
+  }
+  assert.ok(centers.size>50);
+});
+
+test('opening old chat history leaves growth unchanged until new activity arrives',()=>{
+  const first=samples(2);
+  const start=growWorkshop('x',{a:first});
+  const archived=samples(900);
+  const prior={actions:archived.actions,messages:archived.messages,mix:archived.mix};
+  const reopened=growWorkshop('x',{a:first,b:{...archived,prior}},start.state);
+  assert.deepEqual(reopened.plan.growth,{done:0,needed:6,lookout:false});
+  const next=growWorkshop('x',{a:first,b:{...samples(906),prior}},reopened.state);
+  assert.equal(next.plan.additions.length,1);
+  assert.equal(next.plan.additions[0].station,'chat');
+});
+
+test('large and unlimited preferences migrate to twelve even under heavy live load',()=>{
+  for(const capacity of [0,17,24]){
+    assert.deepEqual(harborSettings({capacity,retention:0}),{capacity:12,retention:0});
+    const all=Array.from({length:26},(_,key)=>({key,last:key,live:key<13,nextCheck:{at:99}}));
+    assert.deepEqual(berths(all,50,{capacity,retention:0}).map(p=>p.key),[12,11,10,9,8,7,6,5,4,3,2,1]);
+  }
+});
+
+test('construction can wind back and restore exact finished brick transforms',async()=>{
+  const {assemble,sharedCourses}=await import('../src/construction.js');
+  const {T,building}=await import('../src/geometry.js');
+  const base=growWorkshop('x',{a:samples(1)});
+  const grown=growWorkshop('x',{a:samples(650)},base.state);
+  const renewed=growWorkshop('x',{a:samples(800)},grown.state);
+  assert.equal(sharedCourses(grown.plan,renewed.plan),9);
+  const {lifts}=building(new T.Group(),grown.plan,0);
+  const matrices=()=>lifts.flatMap(l=>l.extension.children.map(m=>m.instanceMatrix.array.slice()));
+  const finished=matrices();
+  for(const t of [0,.45,1,.45,0,1]){
+    assemble(lifts,t);
+    if(t===0)assert.ok(lifts.every(l=>!l.extension.visible&&l.capRoot.position.equals(l.start)));
+    if(t===.45)assert.notDeepEqual(matrices(),finished);
+    if(t===1)assert.deepEqual(matrices(),finished);
+  }
+});

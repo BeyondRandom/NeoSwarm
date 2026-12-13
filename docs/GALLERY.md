@@ -1,68 +1,55 @@
-# From the waterline
-[Back to NeoSwarm](../README.md) · [24-second film](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Harbor.mp4)
+# A harbor in the making
 
-Every frame here comes from the NeoSwarm renderer. Synthetic projects supplied the activity, and the capture session set the camera, season and weather. Click any picture to inspect the individual blocks.
+[Back to NeoSwarm](../README.md) · [Windows installer](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Windows-x64.exe) · [24-second film](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Harbor.mp4)
 
-## A passing storm
+![The lighthouse and the returning boats at dusk](media/harbor/drizzle.jpg)
 
-![Lightning over the channel](media/weather3.jpg)
+These views come from the NeoSwarm renderer. Synthetic conversations and tool calls shaped the buildings. The camera, season and weather were set for the shoot. Click a picture for a closer look.
 
-| Ferry in daylight fog | Lighthouse in sea mist |
+## Follow the striped sails
+
+Watch the workshop at the end of the channel. Its neighbors stay put while one project's history grows. The sails ride up with the roof and the new rooms step out over the water.
+
+| First visit | 44 more actions and messages |
 | --- | --- |
-| ![Misty morning](media/weather0.jpg) | ![Lighthouse](media/weather1.jpg) |
-| ![Whale amid the waves](media/weather2.jpg) | ![Squall](media/weather10.jpg) |
-| Rough water | Night squall |
-| ![Rain](media/rain.jpg) | ![Drizzle](media/weather11.jpg) |
-| Rain at twilight | Drizzle at sunset |
+| ![The original workshop](media/harbor/sails-0.jpg) | ![Four new floors beneath the sails](media/harbor/sails-1.jpg) |
+| **176 more since the first visit** | **676 more since the first visit** |
+| ![Eight additions](media/harbor/sails-2.jpg) | ![The tenth addition](media/harbor/sails-3.jpg) |
 
-After the shower, look opposite the sun. The second arc is faintest near the horizon.
+![Sunset through the sails](media/harbor/sails.jpg)
 
-![A double rainbow over the workshops](media/weather8.jpg)
+## Twelve workshops in spring
 
-## Seventeen projects
+The same twelve projects share these piers. Compare the first rooftops with the mature skyline, then follow the ferry through the channel.
 
-The harbor makes room for more workshops behind the original row. You can trace the bridges from the market to the farthest islands.
-
-![Seventeen projects from above](media/festival0.jpg)
-
-| Golden hour | Looking down the canal |
+| First foundations | All ten additions on each workshop |
 | --- | --- |
-| ![Sunset skyline](media/festival1.jpg) | ![Canal](media/festival6.jpg) |
-| ![Market entrance](media/festival4.jpg) | ![Tower details](media/festival5.jpg) |
-| Harbor entrance | Terraces and roof gardens |
-| ![Rear of the district](media/festival3.jpg) | ![Lanterns](media/festival9.jpg) |
-| The far bank | Lanterns on the water |
+| ![The spring harbor from above](media/harbor/spring.jpg) | ![The mature skyline from the same camera](media/harbor/full.jpg) |
+| **The market side** | **The far shore** |
+| ![Looking in from the pier](media/harbor/towers.jpg) | ![Windows on the north bank](media/harbor/north.jpg) |
 
-![The city after dark](media/festival8.jpg)
+![The morning ferry between the market stalls](media/harbor/ferry.jpg)
 
-## Eight long-running projects
+## A change in the weather
 
-These synthetic histories contain thousands of actions each. Repeated edits, tests, reviews and handoffs produce different heights and shapes.
-
-![The high district](media/skyline0.jpg)
-
-| Stepped roofs | The other side of town |
+| The evening crossing | A storm moves in |
 | --- | --- |
-| ![Workshop close-up](media/skyline5.jpg) | ![Night view](media/skyline3.jpg) |
+| ![Boats returning to the illuminated village](media/harbor/return.jpg) | ![Rain on the water](media/harbor/storm.jpg) |
+| **Fog at the breakwater** | **A clear evening** |
+| ![A ferry in the fog](media/harbor/fog.jpg) | ![Autumn rooftops at night](media/harbor/blue-hour.jpg) |
 
-![Sunset across the water](media/skyline7.jpg)
+![A rainbow spans the north bank after the storm](media/harbor/rainbow.jpg)
 
-## Five projects and a day off
+## A walk along the waterfront
 
-![The small village](media/bay.jpg)
-
-| Workshop crew | A walk through the gate |
+| Beneath the observatory | Across the bridge |
 | --- | --- |
-| ![Workers](media/crew.jpg) | ![Torii](media/gate.jpg) |
-| ![Fish market](media/market.jpg) | ![Beach](media/beach.jpg) |
-| Morning market | Parasols on the beach |
-| ![Blossoms](media/spring.jpg) | ![Coastline](media/coast.jpg) |
-| Cherry blossom season | The long way home |
-| ![Bridges](media/village.jpg) | ![Haze](media/haze.jpg) |
-| From the hillside | Incoming mist |
-| ![Sunset](media/sunset.jpg) | ![Dusk](media/harbor.jpg) |
-| Last light | Twilight |
-| ![Lighthouse](media/light.jpg) | ![Quay](media/quay.jpg) |
-| The night watch | Along the quay |
-| ![Night](media/night.jpg) | ![Whale](media/water.jpg) |
-| Midnight | An early visitor |
+| ![Striped awnings beside the canal](media/harbor/arcade.jpg) | ![The fish market and a red gate](media/harbor/gate.jpg) |
+| **Cherry blossom season** | **Autumn leaves** |
+| ![Blossoms by the lighthouse](media/harbor/sakura.jpg) | ![A small neighborhood in autumn](media/harbor/autumn.jpg) |
+
+![The island at sunset](media/harbor/first-sunset.jpg)
+
+![The tallest workshops after dark](media/harbor/night.jpg)
+
+[See the original harbor album from v0.21.0](https://github.com/BeyondRandom/NeoSwarm/blob/v0.21.0/docs/GALLERY.md)

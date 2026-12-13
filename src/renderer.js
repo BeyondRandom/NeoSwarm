@@ -2,7 +2,7 @@ import {springDay} from './sakura.js';
 import {calendar,harborDate,heavens,setDayLength} from './ephemeris.mjs';
 import {skyPainter,sunlight} from './sky.js';
 import { harbor, workerColor } from './harbor.js';
-import {active,blueprint,berths,stay,crewCounts} from './village.mjs';
+import {active,growWorkshop,berths,capacities,retentionHours,harborSettings,recentEnough,crewCounts} from './village.mjs';
 import { groupChats,orderProjects } from './project-browser.mjs';
 const byId = id => document.getElementById(id);
 const worker = byId('worker'), theme = byId('theme'), eventsBox = byId('events');
@@ -17,11 +17,12 @@ const village=harbor(canvas,(project,person)=>{
   renderEvents();
 });
 let pendingVisit='',visitingHistory=false;
-const lightingNames = {emerald:'Emerald daylight',cobalt:'Sapphire twilight',ember:'Ruby night'};
+const lightingNames = {emerald:'Daylight',cobalt:'Twilight',ember:'Night'};
 const form = byId('location-form'), place = byId('location'), weather = byId('weather');
 const artifacts = byId('artifacts');
 let preferences, projects=[], activity={grid:[],events:[]}, chosen='', connected=false, sun, activeTheme='';
-let busy=false, refreshing=false, lastRender=[], solarPending='', solarFetched=0;
+const reading=new Set();
+let refreshing=false, lastRender=[], solarPending='', solarFetched=0;
 let projectView='folders', folders=[], projectRender='', projectListLoaded=false;
 const expandedFolders = new Map();
 
@@ -30,6 +31,8 @@ const formatter = new Intl.DateTimeFormat([], { hour:'2-digit',minute:'2-digit',
 function selected() { return projects.find(entry=>entry.id===chosen); }
 function label(node,id,name) { node.add(new Option(name,id)); }
 const paintSky=skyPainter(byId('sky')),forecast=byId('forecast');
+const daySpeed=byId('day-speed');
+const lightingMode=()=>theme.value==='dynamic'?daySpeed.value:theme.value;
 const astro=window.SunCalc;
 const calendarStorage='neoswarm.honshu.v1';
 let anchor;
@@ -264,6 +267,21 @@ async function refreshProjects() {
 const historyKey='harbor-bricks-1';
 let records=new Map();
 try{records=new Map(JSON.parse(localStorage.getItem(historyKey)||'[]'));}catch{/* Restore from observed work. */}
+const workshops=new Map();
+function workshop(key,threads){
+  const storageKey='workshop-v1:'+key;
+  if(!workshops.has(key)){
+    try{workshops.set(key,JSON.parse(localStorage.getItem(storageKey)));}catch{workshops.set(key,null);}
+  }
+  const previous=workshops.get(key);
+  const {plan,state}=growWorkshop(key,threads,previous);
+  if(state&&state!==previous){
+    state.since??=Date.now();
+    workshops.set(key,state);
+    try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{/* Keep this session's growth. */}
+  }
+  return plan;
+}
 let pendingList=[],lastSaved='';
 function renderCrew(){
   const {working,resting}=crewCounts(pendingList,Date.now());
@@ -273,19 +291,20 @@ function renderCrew(){
 }
 function rebuild(){
   const groups=new Map(),now=Date.now();
+  let changed=false;
   for(const chat of projects){
     if(chat.cloud)continue;
     const data=snapshots.get(chat.id);
-    const live=data?data.grid.some(active):chat.running;
+    const live=data?.grid.some(active)||chat.running;
     const key=chat.projectId||chat.id;
     const last=Math.max(Number(chat.updatedAt)||0,data?.events.at(-1)?.time||0);
     const scheduled=chat.nextCheck?.at>now;
-    if(!live&&!scheduled&&chat.id!==chosen&&now-last>=stay)continue;
+    if(!live&&!scheduled&&chat.id!==chosen&&!recentEnough(last,now,limits.retention))continue;
     const name=folders.find(f=>f.key===key)?.name||chat.name;
     if(!groups.has(key))groups.set(key,{key,name,chats:[],workers:[],last:0,live:false});
     const project=groups.get(key);
     if(scheduled&&chat.nextCheck.at<(project.nextCheck?.at??Infinity))project.nextCheck=chat.nextCheck;
-    const entry={...chat,observed:!!data};
+    const entry={...chat,observed:!!data&&(data.grid.some(active)||!chat.running)};
     if(live)project.chats.unshift(entry);else project.chats.push(entry);
     project.last=Math.max(project.last,last);
     project.live ||= live;
@@ -293,21 +312,36 @@ function rebuild(){
       project.workers.push(...data.grid.filter(active).map(w=>({...w,chatId:chat.id})));
     }
     const threads=records.get(key)||{};
-    for(const [id,signal] of data?.signals||[])threads[id]=signal;
-    records.set(key,threads);
+    for(const [id,signal] of data?.signals||[]){
+      if(threads[id]===signal)continue;
+      // A stale or partial snapshot must not remove history already observed.
+      const old=threads[id];
+      if(old&&old.messages+old.actions>signal.messages+signal.actions)continue;
+      // Opening an older chat or widening retention is not new construction.
+      const since=workshops.get(key)?.since;
+      const prior=old?.prior??(!old&&since&&chat.updatedAt<since?
+        {actions:signal.actions,messages:signal.messages,mix:signal.mix}:undefined);
+      threads[id]=prior?{...signal,prior}:signal;
+      changed=true;
+    }
+    if(data)records.set(key,threads);
   }
-  const saved=JSON.stringify([...records]);
-  if(saved!==lastSaved){
-    try{localStorage.setItem(historyKey,saved);lastSaved=saved;}catch{/* Keep the session's architecture in memory. */}
+  if(changed){
+    const saved=JSON.stringify([...records]);
+    if(saved!==lastSaved){
+      try{localStorage.setItem(historyKey,saved);lastSaved=saved;}catch{/* Keep the session's architecture in memory. */}
+    }
   }
-  pendingList=berths([...groups.values()],now);
+  pendingList=berths([...groups.values()],now,limits);
   const selectedGroup=groups.get(selected()?.projectId||chosen);
   // An explicit visit to an archived chat is temporary. Never count it as fresh work.
   if(selectedGroup?.live)visitingHistory=false;
   if(selectedGroup&&!pendingList.includes(selectedGroup)&&visitingHistory){
+    if(pendingList.length===capacities.at(-1))pendingList.pop();
     pendingList.push(selectedGroup);
   }
-  for(const project of pendingList)Object.assign(project,blueprint(project.key,records.get(project.key)));
+  for(const project of pendingList)Object.assign(project,workshop(project.key,records.get(project.key)||{}));
+  byId('harbor-count').value=pendingList.length+' project'+(pendingList.length===1?'':'s')+' in harbor';
   village.sync(pendingList);
   renderCrew();
   renderProjects();
@@ -319,40 +353,50 @@ function rebuild(){
     });
     const events=items.flatMap(([,data])=>data.events).sort((a,b)=>a.time-b.time).slice(-150);
     updateActivity({name:'Swarm Harbor',grid,events});
-    byId('connection').textContent=connected?'Local Codex · 48 h harbor':'Codex unavailable · retrying';
+    byId('connection').textContent=connected?'Local Codex · '+(limits.retention?(limits.retention<72?limits.retention+' h':limits.retention/24+' d')+' retention':'No expiry'):'Codex unavailable · retrying';
   }
 }
 async function poll(){
-  if(busy||!connected)return;
-  busy=true;
-  try{
-    const candidates=projects.filter(c=>!c.cloud&&(c.id===chosen||c.running||c.nextCheck?.at>Date.now()||Date.now()-c.updatedAt<stay||snapshots.get(c.id)?.grid.some(active)));
-    const kept=new Set(candidates.map(c=>c.id));
-    for(const id of snapshots.keys())if(!kept.has(id))snapshots.delete(id);
-    const due=candidates.filter(c=>{
-      const old=snapshots.get(c.id);
-      // Avoid replaying a large, unchanged rollout on every tick of a timed wait.
-      // A changed file, another working agent or the deadline bypasses this cache.
-      const now=Date.now();
-      if(old && old.modified===c.updatedAt && old.grid[0]?.waitUntil>now &&
-        !old.grid.slice(1).some(active) && !old.missingWorkers && now-old.checkedAt<15000)return false;
-      return !old||c.id===chosen||old.grid.some(active)||old.modified!==c.updatedAt||c.running;
-    }).sort((a,b)=>Number(b.id===chosen)-Number(a.id===chosen));
-    for(let i=0;i<due.length;i+=3){
-      await Promise.all(due.slice(i,i+3).map(async chat=>{
-        try{
-          const data=await window.neo.activity(chat.id);
-          snapshots.set(chat.id,{...data,modified:chat.updatedAt,checkedAt:Date.now()});
-          if(chosen===chat.id){updateActivity(data);byId('connection').textContent='Observed '+formatter.format(Date.now());}
-        }catch{
-          snapshots.delete(chat.id);
-          if(chosen===chat.id)byId('connection').textContent='Activity unavailable · retrying';
-        }
-      }));
-      rebuild();
-    }
-    if(!due.length)rebuild();
-  }finally{busy=false;}
+  if(!connected)return;
+  const showing=new Set(pendingList.map(p=>p.key)),now=Date.now();
+  const urgent=c=>c.id===chosen||c.running||c.nextCheck?.at>now||snapshots.get(c.id)?.grid.some(active);
+  const candidates=projects.filter(c=>!c.cloud&&(urgent(c)||
+    (showing.has(c.projectId||c.id)&&recentEnough(c.updatedAt,now,limits.retention))));
+  const kept=new Set(candidates.map(c=>c.id));
+  for(const id of snapshots.keys())if(!kept.has(id))snapshots.delete(id);
+  const due=candidates.filter(c=>{
+    if(reading.has(c.id))return false;
+    const old=snapshots.get(c.id);
+    // Avoid replaying a large, unchanged rollout on every tick of a timed wait.
+    // A changed file, another working agent or the deadline bypasses this cache.
+    const now=Date.now();
+    if(old && old.modified===c.updatedAt && old.grid[0]?.waitUntil>now &&
+      !old.grid.slice(1).some(active) && !old.missingWorkers && now-old.checkedAt<15000)return false;
+    return !old||c.id===chosen||old.grid.some(active)||old.modified!==c.updatedAt||c.running;
+  }).sort((a,b)=>Number(b.id===chosen)-Number(a.id===chosen)||Number(!!urgent(b))-Number(!!urgent(a))||
+    (snapshots.get(a.id)?.checkedAt??0)-(snapshots.get(b.id)?.checkedAt??0));
+  // Bound historical reads without delaying live agents behind a long archive.
+  const idleStart=due.findIndex(c=>!urgent(c));
+  if(idleStart>=0)due.length=Math.min(due.length,idleStart+6);
+  // A cold archive can take several polling intervals. Let other chats keep
+  // updating without launching duplicate reads or an unbounded backlog.
+  for(let i=0;i<due.length;){
+    if(reading.size>=4)break;
+    const batch=due.slice(i,i+Math.min(3,4-reading.size)).filter(chat=>!reading.has(chat.id));
+    i+=Math.min(3,4-reading.size);
+    await Promise.all(batch.map(async chat=>{
+      reading.add(chat.id);
+      try{
+        const data=await window.neo.activity(chat.id);
+        snapshots.set(chat.id,{...data,modified:chat.updatedAt,checkedAt:Date.now()});
+        if(chosen===chat.id){updateActivity(data);byId('connection').textContent='Observed '+formatter.format(Date.now());}
+      }catch{
+        snapshots.delete(chat.id);
+        if(chosen===chat.id)byId('connection').textContent='Activity unavailable · retrying';
+      }finally{reading.delete(chat.id);}
+    }));
+  }
+  rebuild();
 }
 async function syncSolar(force=false) {
   const name=place.value.trim();
@@ -381,7 +425,7 @@ function select(id) {
   }
   loadLogs();
 }
-async function save() { preferences={...preferences,...await window.neo.save({ mode:theme.value, forecast:forecast.value, location:place.value, project:chosen, projectView })}; }
+async function save() { preferences={...preferences,...await window.neo.save({ ...limits, mode:lightingMode(), daySpeed:daySpeed.value, forecast:forecast.value, location:place.value, project:chosen, projectView })}; }
 const logs = byId('logs');
 const logWorker = byId('log-worker');
 const logEntries = byId('log-entries');
@@ -478,12 +522,13 @@ function animate(time) {
   requestAnimationFrame(animate);
   if (!logs.hidden) return;
   const now=Date.now();
-  const cycle=theme.value==='cycle'||theme.value==='cycle10',auto=theme.value==='auto',preset=theme.value==='sunset';
+  const lighting=lightingMode();
+  const cycle=lighting==='cycle'||lighting==='cycle10',auto=lighting==='auto',preset=lighting==='sunset';
   const seasonDate=auto?new Date(now):harborDate(now,anchor);
   const date=cycle?seasonDate:preset?new Date((anchor.sunsetBase??anchor.simulated)+16*60000):new Date(now);
   const local=auto&&Number.isFinite(sun?.latitude);
   const bodies=local?heavens(date,astro,sun.latitude,sun.longitude):heavens(date,astro);
-  const day=cycle||local||preset?bodies.day:sunlight(now,sun,theme.value);
+  const day=cycle||local||preset?bodies.day:sunlight(now,sun,lighting);
   if(!cycle&&!local&&!preset){
     bodies.sun.visible=day>.4?1:0;
     bodies.sun.alt=theme.value==='emerald'?16:day>.68?52:2;
@@ -532,25 +577,46 @@ document.addEventListener('fullscreenchange',()=>{
   byId(full?'floor':'focus').focus({preventScroll:true});
 });
 document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape'||e.repeat)return;
+  if(e.key!=='Escape'||e.repeat||byId('harbor-settings').matches(':popover-open'))return;
   if(document.fullscreenElement)document.exitFullscreen();
   else village.home();
 });
 preferences=await window.neo.settings();
+const capacity=byId('capacity'),retention=byId('retention');
+let limits=harborSettings(preferences);
+for(const n of capacities)capacity.add(new Option(n===1?'1 project':n+' projects',n));
+for(const h of retentionHours)retention.add(new Option(!h?'Indefinitely':h<72?h+' hours':h/24+' days',h));
+function showLimits(){
+  capacity.value=limits.capacity;
+  retention.value=limits.retention;
+}
+showLimits();
+function applyLimits(){
+  limits=harborSettings({capacity:Number(capacity.value),retention:Number(retention.value)});
+  save();
+  rebuild();
+  poll();
+}
+capacity.onchange=retention.onchange=applyLimits;
+byId('reset-harbor').onclick=()=>{limits=harborSettings();showLimits();applyLimits();};
 byId('app-version').textContent='v'+preferences.version;
 projectView=['all','unfiled'].includes(preferences.projectView)?'unfiled':'folders';
-theme.value=preferences.harborClock?preferences.mode||'cycle':'cycle';
+const initialMode=preferences.harborClock?preferences.mode||'cycle':'cycle';
+const dynamic=['auto','cycle','cycle10'].includes(initialMode);
+theme.value=dynamic?'dynamic':initialMode;
+daySpeed.value=dynamic?initialMode:preferences.daySpeed||'cycle';
 place.value=preferences.location||'';
 forecast.value=preferences.forecast||'auto';
 forecast.addEventListener('change',()=>save());
 function syncDayLength(){
-  const next=setDayLength(Date.now(),anchor,theme.value);
+  daySpeed.hidden=theme.value!=='dynamic';
+  const next=setDayLength(Date.now(),anchor,daySpeed.value);
   if(next===anchor)return;
   anchor=next;
   try{localStorage.setItem(calendarStorage,JSON.stringify(anchor));}catch{}
 }
 syncDayLength();
-theme.addEventListener('change',()=>{syncDayLength(); captionAt=0; save(); });
+for(const control of [theme,daySpeed])control.addEventListener('change',()=>{syncDayLength();captionAt=0;save();});
 viewButtons.forEach(button=>button.addEventListener('click',()=>{
   projectView=button.dataset.view;
   renderProjects();

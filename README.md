@@ -3,33 +3,34 @@
 <p align="center"><strong>A little fishing town for your Codex projects</strong><br>Windows x64 · Three.js · MIT</p>
 <p align="center"><a href="https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Windows-x64.exe"><b>Download for Windows</b></a> · <a href="https://github.com/BeyondRandom/NeoSwarm/releases/latest">Release notes</a> · <a href="docs/GALLERY.md">Photo album</a> · <a href="#install-with-an-agent">Agent setup</a></p>
 
-![Seventeen synthetic projects share the harbor at golden hour](docs/media/festival1.jpg)
+![Twelve workshops above the harbor at sunset, with the ferry heading home](docs/media/harbor/golden-hour.jpg)
 
-Every active project gets a waterfront workshop. Look across the bay to see where people are working, click a building to meet its crew, or open **Logs** to read the conversation and inspect commands. You can also just leave the camera by the fish market and watch the ferries come in.
+**Watch your Codex projects grow into a town.** Each local project gets its own workshop. Zoom through the roof to see the crew, hover over a worker to check their assignment, or open **Logs** for the conversation and commands.
 
-| Inside a workshop | After the rain |
-| --- | --- |
-| ![Four workers at their desks](docs/media/crew.jpg) | ![A rainbow spans the island](docs/media/weather8.jpg) |
+[What’s new in v0.22.4](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.4) · [Explore the photo album](docs/GALLERY.md) · [Download the 24-second tour](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Harbor.mp4)
 
 ## From a first message to a skyline
 
-The first prompt sets the proportions. Word length, punctuation and line breaks shape the footprint. Sequences of reads, edits, tests, reviews and handoffs influence roof shapes, terraces and wings. The same project history produces the same plan. Polling it again adds no extra floors.
+| Under construction | Inside a workshop |
+| --- | --- |
+| ![The roof lifts as the new floors assemble](docs/media/growth.gif) | ![Four workers at their desks](docs/media/crew.jpg) |
 
-Recent projects can stay for **48 hours**. When space gets tight, older inactive projects give way first. The town grows past five berths when more projects are staffed. A scheduled check can keep a resting worker around. An empty building on its own adds no workers to the count.
+The first conversation and its tools shape the foundation. As messages and actions accumulate, the roof lifts, new rooms assemble and the windows light up. Look closely for offset wings, bookshelves and lanterns. The original footprint stays put. After ten additions, only the lookout changes. Your designs are saved locally.
 
-| Five projects | Eight projects | Seventeen projects |
-| --- | --- | --- |
-| ![A small bay](docs/media/bay.jpg) | ![Tall workshops](docs/media/skyline0.jpg) | ![A dense canal district](docs/media/festival6.jpg) |
+| Five projects in autumn | Twelve projects in spring |
+| --- | --- |
+| ![The ferry approaches a small village](docs/media/harbor/autumn.jpg) | ![Twelve mature projects from above](docs/media/harbor/full.jpg) |
+| **A storm rolls in** | **After the rain** |
+| ![Choppy water on the evening run](docs/media/harbor/storm.jpg) | ![A rainbow behind the rooftops](docs/media/harbor/rainbow.jpg) |
 
-All images and the film were captured in the renderer using synthetic projects. The larger cities are stress tests. The installer opens your own harbor.
+All screenshots and video come from NeoSwarm using synthetic project histories. The installer opens your own harbor.
 
-## Take a trip around the bay
+## Around the harbor
 
-[![A whale breaches in front of the village](docs/media/breach.gif)](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Harbor.mp4)
-
-[Download the 24-second tour](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Harbor.mp4) · [Browse the weather, streets and skylines](docs/GALLERY.md)
-
-Drag to pan, scroll to zoom, and use the arrow keys or right-drag to orbit. Lower the camera to the waterline for the best view of the sky. **Home** returns to the harbor. Hover over a workshop or worker for details.
+- **Find a project.** Open **Harbor** beside Weather to choose 1–12 projects and how long inactive buildings stay. The default is five projects for 48 hours. Working projects come first, then scheduled checks, then recent activity. Crews and schedules can expand a smaller harbor up to 12. Visiting an older project can temporarily replace the last berth.
+- **Explore.** Drag to pan, scroll to zoom, and use the arrow keys or right-drag to orbit. Lower the camera to sea level to see the sky. The sailboat returns you home.
+- **Set the scene.** Lighting and weather each have an **Auto** setting. Choose a 10-minute day, a 20-minute day or real time with automatic lighting. Try holding sunset while the weather changes.
+- **Keep it running.** Closing the window sends NeoSwarm to the Windows system tray. Click the sailboat by the clock to reopen it or right-click and choose **Exit NeoSwarm**.
 
 ## Get started
 
@@ -37,11 +38,11 @@ Drag to pan, scroll to zoom, and use the arrow keys or right-drag to orbit. Lowe
 2. [Download the installer](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Windows-x64.exe) and run it under the same Windows account. The installer is unsigned, so Windows may show a publisher warning. [Checksums](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/SHA256SUMS.txt) are published with each download.
 3. Launch NeoSwarm. It discovers Codex automatically and uses its local app-server. No API key or manual project import is needed. Setup also registers the optional local MCP tools and skill. Start a fresh Codex chat to use them.
 
-If the harbor stays empty, see the [connection guide](SETUP.txt). Cloud-only conversations may have limited or unavailable activity. The app depends on the local Codex version and its available records. Status changes can take a few seconds.
+If the harbor stays empty, see the [connection guide](SETUP.txt). Cloud-only conversations may have limited or unavailable activity. The app depends on the local Codex version and its available records. Large histories load in pages. Long action outputs may be shortened in the viewer. The original Codex records stay intact.
 
 ## Install with an agent
 
-From a reviewed checkout, run this in PowerShell as the intended Windows user. Close NeoSwarm before upgrading.
+From a reviewed checkout, run this in PowerShell as the intended Windows user. Choose **Exit NeoSwarm** in the system tray before upgrading.
 
 ~~~powershell
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\scripts\Install-NeoSwarm.ps1

@@ -36,7 +36,19 @@ export function blueprint(key,threads){
   const signature=[JSON.stringify(rear),JSON.stringify(blocks),plan,seed,pattern,kind,level,bays,tiers,windows,Math.floor(mix.test/5),mix.test>34||mix.research>60].join('-');
   return {blocks,rear,plan,seed,kind,pattern,level,bays,tiers,windows,signature,mix,actions,messages};
 }
-export const stay=48*60*60*1000;
+export const capacities=Array.from({length:12},(_,i)=>i+1);
+export const retentionHours=[24,48,168,720,0];
+// Migrate the former large and unlimited harbor sizes. Retention stays independent.
+export function harborSettings(prefs){
+  return {
+    capacity:[0,17,24].includes(prefs?.capacity)?12:capacities.includes(prefs?.capacity)?prefs.capacity:5,
+    retention:retentionHours.includes(prefs?.retention)?prefs.retention:48
+  };
+}
+export const stay=48*3600000;
+export function recentEnough(last,now,retention=48){
+  return retention===0||now-last<retention*3600000;
+}
 // The coordinator and its scheduled check share the same thread ID.
 // A running turn takes precedence over a future check on that thread.
 export function crewCounts(projects,now){
@@ -54,11 +66,12 @@ export function crewCounts(projects,now){
   for(const id of working)resting.delete(id);
   return {working:working.size,resting:resting.size};
 }
-export function berths(projects,now){
+export function berths(projects,now,prefs){
+  const {capacity,retention}=harborSettings(prefs);
   const staffed=p=>p.live||p.nextCheck?.at>now;
-  const eligible=projects.filter(p=>staffed(p)||now-p.last<stay);
-  const capacity=Math.max(5,eligible.filter(staffed).length);
-  return eligible.sort((a,b)=>Number(!!staffed(b))-Number(!!staffed(a))||b.last-a.last).slice(0,capacity);
+  const eligible=projects.filter(p=>staffed(p)||recentEnough(p.last,now,retention));
+  const limit=Math.min(capacities.at(-1),Math.max(capacity,eligible.filter(staffed).length));
+  return eligible.sort((a,b)=>Number(!!b.live)-Number(!!a.live)||Number(!!staffed(b))-Number(!!staffed(a))||b.last-a.last).slice(0,limit);
 }
 
 // Fit adjoining, independently stepped parcels on a 36 x 20 stud grid.
@@ -152,4 +165,50 @@ function rearElevation(threads,mix,width){
   const changes=threads.reduce((n,s)=>n+(s.switches||0),0);
   return {bays,door,lanterns:1+Number(changes>=3),trim:(first.opening||0)%3,
     growth:Math.min(6,Math.floor(Math.log2(1+threads.reduce((n,s)=>n+s.messages,0))))};
+}
+
+// Keep the first observed architecture, including the original roof and wings.
+// Milestones count unique thread totals, never polls or visible workers.
+const milestones=[6,14,26,44,72,112,176,272,416,632];
+export function growWorkshop(key,threads,previous){
+  const entries=Object.entries(threads).sort(([a],[b])=>a.localeCompare(b));
+  const base=previous?.base??blueprint(key,threads);
+  const actions=entries.reduce((n,[,s])=>n+s.actions,0);
+  const messages=entries.reduce((n,[,s])=>n+s.messages,0);
+  const total=actions+messages;
+  if(!total&&!previous)return {plan:base};
+  const archived=entries.flatMap(([,s])=>s.prior?[s.prior]:[]);
+  const earlier=archived.reduce((n,s)=>n+s.messages+s.actions,0);
+  const level=total-base.actions-base.messages-earlier;
+  let state=previous??{base,additions:[],mark:0,mix:base.mix,messages};
+  const next=milestones[state.additions.length]??state.mark+96;
+  if(level>=next){
+    const mix={...base.mix};
+    for(const type of Object.keys(mix))mix[type]=entries.reduce((n,[,s])=>n+(s.mix[type]||0),0);
+    const recentMessages=messages-archived.reduce((n,s)=>n+s.messages,0);
+    for(const s of archived)for(const type of Object.keys(mix))mix[type]-=s.mix[type]||0;
+    const weights=Object.keys(mix).map(type=>[type,Math.max(0,mix[type]-state.mix[type])]);
+    weights.push(['chat',Math.max(0,recentMessages-state.messages)]);
+    const work=weights.reduce((n,[,weight])=>n+weight,0);
+    const ink=hash(entries.map(([,s])=>s.ink??s.courses.join(',')).join('|'));
+    const additions=state.additions.slice();
+    // New courses are permanent. At the height limit only the lookout changes.
+    const complete=milestones.filter(at=>level>=at).length;
+    const last=milestones.at(-1);
+    const mark=complete===milestones.length?last+96*Math.floor((level-last)/96):milestones[complete-1];
+    for(let i=Math.min(additions.length,milestones.length-1);i<complete;i++){
+      const stamp=hash(ink+'|'+i+'|'+mark);
+      let pick=stamp%Math.max(work,1);
+      const station=weights.find(([,amount])=>(pick-=amount)<0)?.[0]??'chat';
+      const wings=base.blocks.map((b,index)=>({b,index})).filter(({b})=>!b.terrace);
+      const preferred=wings.find(({b})=>b.station===station);
+      const wing=additions[i]?.wing??(i%2===0?0:(preferred??wings[(stamp>>>8)%wings.length]).index);
+      additions[i]={station,stamp,wing};
+    }
+    state={...state,additions,mark,mix,messages:recentMessages};
+  }
+  const signature=state.additions.length?base.signature+'|'+state.additions.map(a=>a.stamp).join('.'):base.signature;
+  const goal=milestones[state.additions.length];
+  const growth={done:Math.max(0,level-state.mark),needed:goal?goal-state.mark:96,lookout:!goal};
+  return {state,plan:{...base,foundation:base.signature,actions,messages,additions:state.additions,signature,growth}};
 }

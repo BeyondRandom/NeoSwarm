@@ -6,6 +6,7 @@ function clip(value, limit) {
   return typeof value === 'string' ? value.slice(0, limit).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '') : '';
 }
 function itemEvent(item, worker, fallback) {
+  if(item.archivedEvent)return item.archivedEvent;
   if (!eventTypes.has(item.type)) return null;
   const event = { id: item.id, worker, time: item.completedAtMs || item.startedAtMs || fallback, type: item.type, status: item.status, detail: '' };
   switch (item.type) {
@@ -73,9 +74,97 @@ function children(items) {
   }
   return [...ids];
 }
+// Keep only the fields used by the harbor. Never cache raw tool output,
+// attachments or reasoning from the archive.
+function harborItem(item,historical){
+  if(item.type==='userMessage')return {type:item.type,id:item.id,content:item.content?.map(p=>p.type==='text'?p:{type:p.type})};
+  if(!eventTypes.has(item.type))return null;
+  if(historical&&item.type!=='agentMessage'){
+    const e=itemEvent(item,'',0);
+    if(!e?.station)return null;
+    return {type:item.type,archivedEvent:{station:e.station,label:e.label,status:e.status,job:e.job}};
+  }
+  const {type,id,text,startedAtMs,completedAtMs,status,command,commandActions,exitCode,
+    tool,server,query,action,agentThreadId,kind,receiverThreadIds,receiverThreadId,
+    newThreadId,agentsStates,model,reasoningEffort}=item;
+  return {type,id,text,startedAtMs,completedAtMs,status,command,commandActions,exitCode,
+    tool,server,query,action,agentThreadId,kind,receiverThreadIds,receiverThreadId,
+    newThreadId,agentsStates,model,reasoningEffort,
+    changes:item.changes?.map(c=>({path:c.path,diff:clip(c.diff,400)})),
+    aggregatedOutput:clip(item.aggregatedOutput,2400)};
+}
+async function pages(codex,method,params,project=row=>row){
+  let cursor,limit=100;
+  const rows=[];
+  for(;;){
+    let page;
+    try{page=await codex.call(method,{...params,cursor,limit,sortDirection:'asc'});}
+    catch(error){
+      if(error.code!=='REPLY_LIMIT'||limit===1)throw error;
+      limit=Math.ceil(limit/2);
+      continue;
+    }
+    for(const row of page.data){
+      const value=project(row);
+      if(value)rows.push(value);
+    }
+    if(page.nextCursor&&page.nextCursor===cursor)throw new Error('Codex cursor did not advance');
+    cursor=page.nextCursor;
+    if(!cursor)break;
+  }
+  return rows;
+}
+const archives=new Map();
+async function readArchive(codex,thread,preview){
+  const threadId=thread.id;
+  const turns=await pages(codex,'thread/turns/list',{threadId,itemsView:'notLoaded'});
+  const previous=archives.get(threadId);
+  const finished=new Map();
+  for(const [index,turn] of turns.entries()){
+    const historical=preview&&index<turns.length-5;
+    const cached=preview&&turn.completedAt&&previous?.get(turn.id);
+    if(cached)turn.items=cached;
+    else{
+      const params={threadId,turnId:turn.id,...(preview?{deferOutput:{}}:{})};
+      turn.items=await pages(codex,'thread/items/list',params,({item,startedAtMs,completedAtMs})=>{
+        const value=harborItem(item,historical);
+        if(value){
+          if(historical)return structuredClone(value);
+          if(!preview&&item.type!=='userMessage'&&item.type!=='agentMessage'){
+            const body=actionBody(item);
+            // Copy the excerpt so a sliced string cannot pin a multi-MB response.
+            value.logBody=body.length>8192?Buffer.from(body.slice(0,8192)).toString()+'\n… [output shortened]':body;
+          }
+          value.startedAtMs??=startedAtMs;
+          value.completedAtMs??=completedAtMs;
+        }
+        // JSON substrings can otherwise keep the entire page, including
+        // screenshots and command results, alive for the life of the cache.
+        return value&&structuredClone(value);
+      });
+    }
+    if(preview&&turn.completedAt)finished.set(turn.id,turn.items);
+  }
+  if(preview){
+    archives.delete(threadId);
+    archives.set(threadId,finished);
+    if(archives.size>12)archives.delete(archives.keys().next().value);
+  }
+  return {...thread,turns};
+}
+async function readThread(codex,id,preview){
+  const {thread}=await codex.call('thread/read',{threadId:id});
+  if(!thread.id||thread.turns?.length)return thread;
+  const stat=thread.path&&await require('node:fs/promises').stat(thread.path).catch(()=>null);
+  // Older desktop catalogs can point to a moved rollout. Unknown sizes need paging too.
+  if(stat && stat.size<12*1024*1024){
+    try{return (await codex.call('thread/read',{threadId:id,includeTurns:true})).thread;}
+    catch(error){if(error.code!=='REPLY_LIMIT')throw error;}
+  }
+  return readArchive(codex,thread,preview);
+}
 async function recent(codex, id, turnLimit) {
-  const result = await codex.call('thread/read', { threadId: id, includeTurns: true });
-  const thread = result.thread;
+  const thread = await readThread(codex,id,!!turnLimit);
   const turns = turnLimit ? (thread.turns || []).slice(-turnLimit) : thread.turns || [];
   if (turnLimit && turns.length) {
     const last = turns.at(-1);
@@ -169,7 +258,7 @@ function buildingSignals(thread) {
       if(actions===1||actions%12===0)courses.push(ink);
     }
   }
-  return {opening,words,punctuation,longest,letters,lines,switches,runs,messages,actions,mix,first:courses[0],courses:courses.slice(-12)};
+  return {opening,words,punctuation,longest,letters,lines,switches,runs,messages,actions,mix,ink,first:courses[0],courses:courses.slice(-12)};
 }
 async function snapshot(codex, project) {
   const root = await recent(codex, project.id, 5);
@@ -259,7 +348,7 @@ async function history(codex, rootId) {
             worker: id, type: item.type, message,
             label: message ? (item.type === 'userMessage' && id === rootId ? 'You' :
               item.type === 'userMessage' ? 'Task input' : speakers.at(-1).name) : labelAction(item, event),
-            body: message ? item.text || content : actionBody(item),
+            body: message ? item.text || content : item.logBody??actionBody(item),
             time: item.startedAtMs || item.completedAtMs || (turn.startedAt || thread.createdAt || 0) * 1000
           });
         }

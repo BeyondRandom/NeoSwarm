@@ -54,6 +54,12 @@ function marker(world,x,z){
 export function quayMarkers(world){
   const columns=new Map();
   return {
+    fit(plots){
+      for(const [x,pair] of columns){
+        const back=Math.min(...plots.filter(p=>p.position.x===x).map(p=>p.position.z));
+        for(const m of pair)m.z=back-6.35;
+      }
+    },
     extend(x,z){
       // Each quay is 9.8 wide and 8 deep. Leave the gaps between piers clear.
       if(!columns.has(x))columns.set(x,[-1,1].map(s=>marker(world,x+s*3.65,z-6.35)));

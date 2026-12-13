@@ -25,7 +25,7 @@ createInterface({input:process.stdin}).on('line', line => {
   switch(request.method){
     case 'initialize':
       result={protocolVersion:protocol.has(request.params?.protocolVersion)?request.params.protocolVersion:'2025-06-18',
-        capabilities:{tools:{}},serverInfo:{name:'neoswarm',version:'0.21.0'}};
+        capabilities:{tools:{}},serverInfo:{name:'neoswarm',version:'0.22.4'}};
       break;
     case 'ping': result={}; break;
     case 'tools/list': result={tools}; break;

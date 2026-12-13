@@ -1,4 +1,5 @@
 import {drawBundles} from './bundles.js';
+import {assemble,sharedCourses} from './construction.js';
 import {harborTide,oceanFields,oceanSurface,waveTexture} from './ocean.js';
 import {gulls} from './gulls.js';
 import {quayMarkers} from './buoys.js';
@@ -106,16 +107,34 @@ export function harbor(canvas,onSelect){
     const i=plots.length;
     const x=[-12,0,12,-12,12][i]??((i-5)%3-1)*12;
     const z=i<3?-5:i<5?5:-15-Math.floor((i-5)/3)*10;
-    const plot=island(world,i,x,z,z===5?1.04:1.84);
+    const pier=group(world);
+    const plot=island(pier,i,x,z,z===5?1.04:1.84);
     for(const other of plots){
       const dx=x-other.position.x,dz=z-other.position.z;
-      if(dx===12&&!dz)bridge(world,other,plot);
-      if(!dx&&Math.abs(dz)===10)bridge(world,...(dz>0?[other,plot]:[plot,other]));
+      if(dx===12&&!dz)bridge(pier,other,plot);
+      if(!dx&&Math.abs(dz)===10)bridge(pier,...(dz>0?[other,plot]:[plot,other]));
     }
     plots.push(plot);
     markers.extend(x,z);
   }
   for(let i=0;i<5;i++)addPlot();
+  function trimPiers(){
+    const size=Math.max(5,latest.length);
+    if(size>=plots.length||[...houses.values()].some(h=>h.leaving))return;
+    const occupied=new Set([...houses.values()].map(h=>h.plot));
+    const vacancies=plots.slice(0,size).filter(plot=>!occupied.has(plot));
+    for(const [key,h] of houses){
+      if(plots.indexOf(h.plot)<size)continue;
+      h.plot=vacancies.shift();
+      h.plot.add(h.node);
+      h.progress=0;
+      if(focus===key)visit(key,true);
+      try{localStorage.setItem('berth:'+key,String(plots.indexOf(h.plot)));}catch{}
+    }
+    while(plots.length>size)remove(plots.pop().parent);
+    markers.fit(plots);
+    if(!focus&&target.z<plots.at(-1).position.z-5)home();
+  }
   const spin=dragAxis(),riseDrag=dragAxis(),panX=dragAxis(),panZ=dragAxis();
   let pivot=null;
   function cancelMotion(){
@@ -145,15 +164,22 @@ export function harbor(canvas,onSelect){
   // Live worker status updates immediately. Coalesce structural revisions
   // by house and install only one new facade per animation frame.
   const revisions=new Set();
-  function refreshBuilding(){
+  function refreshBuilding(reduced){
     const h=revisions.values().next().value;
     if(!h)return;
     revisions.delete(h);
-    const next=building(h.plot,h.p);
+    const fixed=sharedCourses(h.rendered,h.p);
+    // A renewed lookout needs to come apart before its successor goes up.
+    // Rebatch just once at the start of each direction, never per frame.
+    h.lowering=!reduced&&!h.replacing&&fixed<h.courses&&!h.retracted;
+    const plan=h.lowering?h.rendered:h.p;
+    const next=building(h.plot,plan,reduced||h.replacing?undefined:fixed);
     for(const person of h.people)next.room.add(person.node);
     remove(h.node);
     Object.assign(h,next);
-    h.built=h.p.signature;
+    h.rendered=plan;
+    h.replacing=h.retracted=false;
+    h.raised=h.lowering?1:0;
     lightRoof(h,h.p);
   }
   function lightRoof(h,p){
@@ -163,52 +189,71 @@ export function harbor(canvas,onSelect){
         if(!o.instanceColor || !o.material.isMeshBasicMaterial)return;
         o.userData.bright ??= o.instanceColor.array.slice();
         const colors=o.instanceColor.array;
-        for(let i=0;i<colors.length;i++)colors[i]=o.userData.bright[i]*(p.live?1:.25);
+        const intensity=p.live?1:(o.userData.shoji ? .72 : .25);
+        for(let i=0;i<colors.length;i++)colors[i]=o.userData.bright[i]*intensity;
         o.instanceColor.needsUpdate=true;
       });
     }
+  }
+  // Only create one new workshop per frame, even when opening the entire archive.
+  let queue=[],occupied=new Set(),waitingForSpace=false;
+  function updateHouse(h,p){
+    h.p=p;
+    h.replacing=(h.rendered.foundation??h.rendered.signature)!==(p.foundation??p.signature);
+    revisions.delete(h);
+    h.shutters.visible=!p.live;
+    lightRoof(h,p);
+    const signature=JSON.stringify(p.workers.map(w=>[w.id,w.station]));
+    if(h.signature!==signature){
+      h.signature=signature;
+      for(const person of h.people)remove(person.node);
+      h.people=p.workers.map((w,i)=>{
+        const person=workerModel(h.room,w,i);
+        const rows=Math.ceil(p.workers.length/2),scale=Math.min(1,2/rows);
+        person.node.position.set((i%2?1:-1)*1.53,.28,rows===1?.1:1.21-(Math.floor(i/2)+.5)*3.65/rows);
+        person.node.scale.setScalar(scale);
+        return person;
+      });
+    }
+    h.people.forEach((person,i)=>person.w=p.workers[i]);
+  }
+  function buildNext(){
+    const p=queue.pop();
+    if(!p)return;
+    const preferred=plots[Number(localStorage.getItem('berth:'+p.key))];
+    let plot=preferred&&!occupied.has(preferred)?preferred:plots.find(item=>!occupied.has(item));
+    if(!plot){
+      if(waitingForSpace){queue.push(p);return;}
+      addPlot();plot=plots.at(-1);
+    }
+    occupied.add(plot);
+    try{localStorage.setItem('berth:'+p.key,String(plots.indexOf(plot)));}catch{/* Session only. */}
+    const h={...building(plot,p),plot,progress:0,cut:0,people:[],p,rendered:p};
+    houses.set(p.key,h);
+    updateHouse(h,p);
   }
   function sync(list){
     latest=list;
     banks.update(list);
     const keys=new Set(list.map(p=>p.key));
+    waitingForSpace=false;
     for(const [key,h] of houses){
       h.leaving=!keys.has(key);
-      if(h.leaving)revisions.delete(h);
+      if(h.leaving){
+        revisions.delete(h);
+        waitingForSpace=true;
+        if(focus===key)home();
+      }
     }
+    trimPiers();
+    occupied=new Set([...houses.values()].map(h=>h.plot));
+    queue=[];
     for(const p of list){
-      let h=houses.get(p.key);
-      if(!h){
-        const occupied=new Set([...houses.values()].map(item=>item.plot));
-        const preferred=plots[Number(localStorage.getItem('berth:'+p.key))];
-        let plot=preferred&&!occupied.has(preferred)?preferred:plots.find(item=>!occupied.has(item));
-        if(!plot){
-          if([...houses.values()].some(item=>item.leaving))continue;
-          addPlot();plot=plots.at(-1);
-        }
-        try{localStorage.setItem('berth:'+p.key,String(plots.indexOf(plot)));}catch{/* Session only. */}
-        h={...building(plot,p),plot,progress:0,cut:0,people:[],p,built:p.signature};
-        houses.set(p.key,h);
-      }
-      h.p=p;
-      if(h.built!==p.signature)revisions.add(h);
-      else revisions.delete(h);
-      h.shutters.visible=!p.live;
-      lightRoof(h,p);
-      const signature=JSON.stringify(p.workers.map(w=>[w.id,w.station]));
-      if(h.signature!==signature){
-        h.signature=signature;
-        for(const person of h.people)remove(person.node);
-        h.people=p.workers.map((w,i)=>{
-          const person=workerModel(h.room,w,i);
-          const rows=Math.ceil(p.workers.length/2),scale=Math.min(1,2/rows);
-          person.node.position.set((i%2?1:-1)*1.53,.28,rows===1?.1:1.21-(Math.floor(i/2)+.5)*3.65/rows);
-          person.node.scale.setScalar(scale);
-          return person;
-        });
-      }
-      h.people.forEach((person,i)=>person.w=p.workers[i]);
+      const h=houses.get(p.key);
+      if(h)updateHouse(h,p);
+      else queue.push(p);
     }
+    queue.reverse();
   }
   function hit(e){
     const rect=canvas.getBoundingClientRect();
@@ -361,7 +406,8 @@ export function harbor(canvas,onSelect){
     const dt=Math.min(.07,(time-last)/1000);last=time;
     if(!reduced)elapsed+=dt;
     const t=elapsed;
-    refreshBuilding();
+    if(queue.length&&!waitingForSpace)buildNext();
+    else refreshBuilding(reduced);
     span=Math.max(44,aspect*(32.5+Math.ceil((plots.length-5)/3)*6));
     const day=brightness??(mode==='emerald'?1:mode==='cobalt'?.32:0);
     const sky=marineWeather(t,forecast,seasonDate);
@@ -430,7 +476,8 @@ export function harbor(canvas,onSelect){
     water.material.uniforms.day.value=day;water.material.uniforms.clock.value=t;
     let released=false;
     for(const [key,h] of houses){
-      h.progress=reduced?Number(!h.leaving):clamp(h.progress+dt*(h.leaving?-.58:.72),0,1);
+      const retreat=h.leaving||h.replacing;
+      h.progress=reduced?Number(!retreat):clamp(h.progress+dt*(h.leaving?-.58:h.replacing?-.85:.72),0,1);
       if(h.leaving&&!h.progress){remove(h.node);houses.delete(key);released=true;continue;}
       const distance=Math.hypot(h.plot.position.x-center.x,h.plot.position.z-center.z);
       const open=lens.optical<.5&&(w<8||focus===key&&zoom>1.9)&&distance<Math.max(w,4.6);
@@ -447,6 +494,19 @@ export function harbor(canvas,onSelect){
       const growth=T.MathUtils.smoothstep(h.progress,0,1);
       h.node.scale.y=Math.max(.001,growth);
       h.roof.scale.multiplyScalar(Math.max(.001,T.MathUtils.smoothstep(h.progress,.42,1)));
+      if(h.lifts.length){
+        h.raised=reduced?Number(!h.lowering):clamp(h.raised+dt*(h.lowering?-.85:1/2.65),0,1);
+        assemble(h.lifts,h.raised);
+        if(h.raised===(h.lowering?0:1)){
+          h.retracted=h.lowering;
+          h.lifts.length=0;
+        }
+      }
+      // Polls may arrive mid-lift. Finish it before taking the latest plan.
+      if(!h.leaving&&!h.lifts.length&&(h.retracted||h.rendered.signature!==h.p.signature)
+         &&h.progress===(h.replacing?0:1)){
+        revisions.add(h);
+      }
       h.shutters.visible=!h.p.live && !open;
       h.sparks.visible=h.progress<1||h.p.live;
       if(h.sparks.visible){
@@ -531,6 +591,16 @@ export function showCard(card,p,w,mouse,rect){
   card.querySelector('.worker-specs').hidden=!w?.model&&!w?.reasoningEffort;
   card.querySelector('.totals').hidden=!!w;
   card.querySelector('.assignment').hidden=!w;
+  const build=card.querySelector('.workshop-growth');
+  build.hidden=!!w||!p.growth;
+  if(!build.hidden){
+    const {done,needed,lookout}=p.growth;
+    build.querySelector('span').textContent=lookout?'Roof renewal':'Next layer';
+    build.querySelector('b').textContent=done+' / '+needed;
+    const meter=build.querySelector('progress');
+    meter.max=needed;
+    meter.value=done;
+  }
   if(w){
     for(const [key,value] of [['model',w.model],['effort',w.reasoningEffort]]){
       const field=card.querySelector('.worker-'+key);

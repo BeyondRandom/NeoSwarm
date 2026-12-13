@@ -59,6 +59,7 @@ export function batch(root){
     const part=new T.Object3D(),tint=new T.Color();
     for(const {geometry,light,parts} of shapes.values()){
       const mesh=new T.InstancedMesh(geometry,light==='obsidian'?obsidian:light?luminous:lit,parts.length);
+      if(light==='shoji')mesh.userData.shoji=true;
       if(parts.length<=48)mesh.userData.bundle=geometry.id+":"+mesh.material.id;
       // Batch leaves are identity transforms. The parent carries the pose.
       mesh.matrixAutoUpdate=false;
@@ -961,7 +962,147 @@ function waterside(b,width,rear,palette){
   }
 }
 
-export function building(parent,p){
+// Let extensions lean toward open water, keeping their bearing inside the parcel.
+export function setback(block,previous,stamp){
+  function axis(center,extent,below,size,bits,edge){
+    const width=extent*(.68+.045*(bits%6));
+    const step=Math.min(.83,size*.23);
+    const direction=(bits&8)?1:-1;
+    const inset=(extent-width)/2;
+    const min=Math.max(center-inset-edge[0],below-step);
+    const max=Math.min(center+inset+edge[1],below+step);
+    const position=T.MathUtils.clamp(below+direction*step,min,max);
+    return [position,width];
+  }
+  const free=(v,half,limit)=>[-1,1].map(sign=>sign*v+half>limit-.1 ? .46 : -.08);
+  const [x,w]=axis(block.x,block.w,previous.x,previous.w,stamp,free(block.x,block.w/2,4.5));
+  const [z,d]=axis((block.z+.48)/.82,block.d/.82,previous.z,previous.d,stamp>>>6,free(block.z,block.d/2,2.5));
+  return {x,z,w,d};
+}
+
+function corbels(b,below,above,y,tile){
+  // The projecting sill is braced back into the storey immediately below.
+  for(const along of [false,true])for(const sign of [-1,1]){
+    const edge=p=>along?p.z+sign*p.d/2:p.x+sign*p.w/2;
+    const run=(edge(above)-edge(below))*sign;
+    if(run<.15)continue;
+    const cross=p=>along?p.x:p.z,half=p=>(along?p.w:p.d)/2;
+    const left=Math.max(cross(above)-half(above),cross(below)-half(below));
+    const right=Math.min(cross(above)+half(above),cross(below)+half(below));
+    const reach=run+.08,angle=Math.atan2(.34,reach);
+    for(const f of [.18,.5,.82]){
+      const u=left+(right-left)*f,v=edge(below)+sign*run/2;
+      const len=Math.hypot(reach,.34);
+      if(along)b.box(u,y-.16,v,.092,.085,len,timber).x=-sign*angle;
+      else b.box(v,y-.16,u,len,.085,.092,timber).z=sign*angle;
+      b.box(along?u:v,y-.022,along?v:u,along?.135:reach,.079,along?reach:.135,tile);
+    }
+  }
+}
+
+// Build a band of timber, windows and tile under the existing roof.
+function course(b,record,x,y,z,w,d,palette){
+  const {station,stamp}=record;
+  const [tile,ridge,paint,jewel,glass]=palette;
+  const height=.68+(stamp%4)*.078;
+  const randomDetail=random(stamp);
+  const eave=station==='review'||station==='dock'||(stamp&8);
+  const top=y+height,mid=y+height*.46;
+  b.box(x,y+height/2,z,w-.25,height-.018,d-.25,ink);
+  // A continuous sill, lacquer beam and gilt drip edge tie all four faces together.
+  b.box(x,y+.059,z,w+.13,.118,d+.13,paint);
+  b.box(x,y+.129,z,w+.16,.026,d+.16,gold);
+  b.box(x,top-.058,z,w+.16,.11,d+.16,tile);
+  for(let face=0;face<4;face++){
+    const along=face%2,side=face<2?1:-1;
+    const span=along?d:w,offset=(along?w:d)/2;
+    const bays=Math.max(2,Math.round(span/(.72+((stamp>>>4)%4)*.085)));
+    const pitch=span/bays;
+    // Local coordinates follow each facade, with positive depth facing outside.
+    function part(u,v,out,width,h,depth,c,lit=false){
+      return along?b.box(x+side*(offset+out),v,z+u,depth,h,width,c,lit)
+        :b.box(x+u,v,z+side*(offset+out),width,h,depth,c,lit);
+    }
+    function slant(rotation,a){if(along)rotation.x=-a;else rotation.z=a;}
+    const firstLit=(stamp>>>face)%bays;
+    const windowH=height-.314;
+    const panes=pitch>.8?3:2;
+    const unit=(pitch-.09)/panes;
+    for(let j=0;j<bays;j++){
+      const u=pitch*(j+.5)-span/2;
+      // Recessed shoji with individual panes, a clerestory and deep timber reveals.
+      // Keep one room awake and one asleep even on a narrow two-bay facade.
+      const lit=j===firstLit||(j!==(firstLit+1)%bays&&randomDetail()>.42);
+      const paper=[0xffbc60,0xffdf97,glass,0xff9f50][(stamp+j+face)%4];
+      part(u,mid,-.081,pitch-.012,windowH+.052,.075,ink);
+      for(let k=0;k<panes;k++){
+        const center=u+unit*(k-(panes-1)/2);
+        const screen=lit&&k===0&&j%3===0;
+        part(center,mid-.048,-.026,unit-.022,windowH-.123,.03,
+          lit?(screen?0xd58242:paper):k===0?0x375365:0x20384e,lit?'shoji':false);
+        part(center,mid+windowH/2-.049,-.022,unit-.022,.077,.034,lit?0xffedb3:0x507080,lit?'shoji':false);
+        if(k)part(center-unit/2,mid,.009,.021,windowH,.046,timber);
+      }
+      part(u,mid+windowH/2-.101,.018,pitch-.064,.031,.061,timber);
+      for(const end of [-1,1])part(u,mid+end*windowH/2,.013,pitch-.018,.043,.168,timber);
+      part(u,mid-windowH/2-.019,.072,pitch-.045,.038,.149,lit?0xcf8a48:ridge);
+      part(u-pitch/2,mid,.055,.067,height-.13,.092,paint);
+      part(u-pitch/2,top-.165,.096,.15,.083,.154,timber);
+      part(u-pitch/2,top-.114,.146,.23,.056,.194,gold);
+      // Each activity leaves a different craft in the timber frame.
+      if(station==='research'){
+        part(u,mid,.071,pitch,.035,.12,timber);
+        for(let k=-1;k<=1;k++){
+          const h=.077+randomDetail()*.082;
+          part(u+k*.096,mid+.02+h/2,.087,.081,h,.055,[ridge,paint,0x369887][k+1]);
+        }
+      }else if(station==='test'&&j%2===0){
+        slant(part(u,mid,.073,.209,.209,.055,tile),Math.PI/4);
+        slant(part(u,mid,.109,.133,.133,.036,gold),Math.PI/4);
+        part(u,mid,.14,.065,.065,.043,jewel,true);
+      }else if(station==='review'){
+        for(const sign of [-1,1])part(u+sign*pitch*.31,mid,.056,.042,windowH,.052,ridge);
+        part(u,mid-windowH*.26,.089,pitch-.04,.033,.043,gold);
+      }else if(station==='dock'){
+        const cloth=j%2?paint:ridge;
+        for(const sign of [-1,1])part(u+sign*pitch*.211,top-.271,.068,pitch*.39,.24,.048,cloth);
+        part(u,top-.272,.099,.096,.094,.025,gold).y=Math.PI/4;
+      }else if(station==='build'){
+        for(let k=1;k<=3;k++)part(u+pitch*(k/4-.5),mid,.053,.027,windowH,.027,timber);
+      }else if(station==='chat'){
+        part(u,mid-.064,.071,pitch-.067,.029,.026,timber);
+      }
+    }
+    if(eave){
+      const tilt=r=>{if(along)r.z=-side*.29;else r.x=side*.29;};
+      tilt(part(0,top-.066,.164,span+.32,.073,.361,tile));
+      part(0,top-.12,.342,span+.39,.042,.046,gold);
+      const count=Math.ceil(span/.32);
+      for(let j=0;j<count;j++){
+        const u=span*((j+.5)/count-.5);
+        tilt(part(u,top-.038,.195,.073,.053,.347,ridge));
+      }
+    }
+  }
+  for(const a of [-1,1])for(const c of [-1,1]){
+    const px=x+a*w/2,pz=z+c*d/2;
+    b.tube(px,mid,pz,.15,height-.14,paint);
+    b.tube(px,top-.177,pz,.191,.069,gold);
+    if(!eave)continue;
+    // Upturned ridge ends and suspended festival lights at the corners.
+    b.box(px+a*.161,top-.046,pz+c*.186,.41,.083,.135,ridge).z=a*.23;
+    b.orb(px+a*.34,top+.009,pz+c*.19,.091,.12,.091,gold);
+    if(station==='dock'||station==='chat'||station==='review'){
+      const lx=px+a*.20,lz=pz+c*.19;
+      b.tube(lx,top-.214,lz,.027,.252,ink);
+      b.orb(lx,mid,lz,.215,.296,.215,station==='dock'?0xff6742:glass,true);
+      for(const sign of [-1,1])b.tube(lx,mid+sign*.14,lz,.13,.045,tile);
+      b.tube(lx,mid-.206,lz,.037,.093,0xe85036);
+    }
+  }
+  return height;
+}
+export function building(parent,p,existing=p.additions?.length??0){
   const node=group(parent),room=group(node),base=batch(room),roof=group(node,0,2.85,-.48),b=batch(roof);
   const main=p.blocks[0];
   const x=main.x,z=main.z+.48,w=main.w/6.8,d=main.d/4.86;
@@ -1085,7 +1226,8 @@ export function building(parent,p){
     for(let i=-7;i<=7;i++)lid.box(i*width/16,2.65,-.48+s*2.48,.17,.17,.32,palette[2]);
   }
   for(let i=0;i<4;i++)lid.orb((i-1.5)*1.48,2.52,1.75,.11,.11,.11,accent,true);
-  const crowns=[];
+  const crowns=[],lifts=[];
+  let chimneyParent=roof;
   for(const [i,block] of p.blocks.entries()){
     const {w:span,d:depth,stack,motif,rise,facets,taper}=block;
     const px=block.x,pz=(block.z+.48)/.82;
@@ -1126,10 +1268,45 @@ export function building(parent,p){
       }
     }
     const top=bottom+stack.length*rise;
-    b.box(px+dx,top,pz+dz,wide+.21,.14,deep+.21,gold);
-    b.box(px+dx,top+.11,pz+dz,wide+.32,.15,deep+.32,tile);
+    let capRoot=roof,trim=b;
+    const records=(p.additions||[]).filter(a=>a.wing===i);
+    if(records.length){
+      let fixed=0,added=0,extension,kit;
+      let below={x:px+dx,z:pz+dz,w:wide,d:deep};
+      const origin=below;
+      let settled=below;
+      capRoot=group(roof);
+      trim=batch(capRoot);
+      for(const record of records){
+        const above=setback(block,below,record.stamp);
+        const args=[above.z,above.w,above.d,palette];
+        if(p.additions.indexOf(record)<existing){
+          corbels(b,below,above,top+fixed,tile);
+          fixed+=course(b,record,above.x,top+fixed,...args);
+          settled=above;
+        }else{
+          if(!kit){
+            extension=group(roof,0,top+fixed,0);
+            kit=batch(extension);
+          }
+          corbels(kit,below,above,added,tile);
+          added+=course(kit,record,above.x,added,...args);
+        }
+        below=above;
+      }
+      capRoot.position.set(settled.x-origin.x,fixed,settled.z-origin.z);
+      if(!i)chimneyParent=capRoot;
+      if(kit){
+        kit.finish();
+        lifts.push({extension,capRoot,fixed,added,start:capRoot.position.clone(),
+          end:new T.Vector3(below.x-origin.x,fixed+added,below.z-origin.z)});
+      }
+    }
+    trim.box(px+dx,top,pz+dz,wide+.21,.14,deep+.21,gold);
+    trim.box(px+dx,top+.11,pz+dz,wide+.32,.15,deep+.32,tile);
     for(const side of [-1,1])for(let j=0;j<Math.floor(wide/.4);j++)
-      b.tube(px+dx-wide/2+.24+j*.4,top+.21,pz+dz+side*deep/2,.18,.109,palette[1]);
+      trim.tube(px+dx-wide/2+.24+j*.4,top+.21,pz+dz+side*deep/2,.18,.109,palette[1]);
+    if(trim!==b)trim.finish();
     if(block.terrace){
       const garden=random(p.plan+i);
       const level=top+.18;
@@ -1141,7 +1318,7 @@ export function building(parent,p){
       woodland(b,px+dx,level,pz+dz-.16,garden,(block.facets+i)%5,Math.min(.91,wide*.39));
       continue;
     }
-    const cap=group(roof,px+dx,top+.17,pz+dz);
+    const cap=group(capRoot,px+dx,top+.17,pz+dz);
     const width={orrery:6.3,spire:7.6,mill:9,junk:9,gate:9,garden:8.5,lodge:8,kiln:7.7}[motif];
     const sx=(wide+.32)/width;
     cap.scale.set(sx,Math.min(1.07,(.26+sx*.67+block.weight*.018)*block.lift),Math.min(deep*.82/4.35,sx*1.4));
@@ -1207,11 +1384,11 @@ export function building(parent,p){
   sparks.frustumCulled=false;
   for(let i=0;i<sparks.count;i++)sparks.setColorAt(i,new T.Color(i%2?accent:light));
   room.add(sparks);
-  const chimney=group(roof,x-2*w,main.stack.length*main.rise+.31,(main.z+.48-d*1.64)/.82),stack=batch(chimney);
+  const chimney=group(chimneyParent,x-2*w,main.stack.length*main.rise+.31,(main.z+.48-d*1.64)/.82),stack=batch(chimney);
   stack.box(0,.27,0,.43,1.14,.46,ink);stack.box(0,.9,0,.59,.18,.61,timber);stack.finish();
   const steam=new T.InstancedMesh(ball,mist,7);
   steam.frustumCulled=false;chimney.add(steam);
-  return {node,room,ceiling,roof,crowns,accent,shutters,sparks,steam};
+  return {node,room,ceiling,roof,crowns,accent,shutters,sparks,steam,lifts,raised:0,courses:p.additions?.length??0};
 }
 export function workerModel(parent,w,index){
   const node=group(parent),seed=hash(w.id),coat=[0x36acaf,0x8067dd,0xf28148,0xdb4867,0x498bd7,0x64ba85][seed%6];

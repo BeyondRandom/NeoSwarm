@@ -1,7 +1,36 @@
 const { spawn, execFileSync } = require('node:child_process');
-const { createInterface } = require('node:readline');
 const fs = require('node:fs');
 const path = require('node:path');
+
+// Codex writes one JSON-RPC envelope per line. Drain oversized replies without
+// ever decoding the entire line or losing the next response in the same chunk.
+function readReplies(stream, receive, oversized, limit=16*1024*1024) {
+  let pieces=[], size=0, dropping=false;
+  stream.on('data',chunk=>{
+    let offset=0;
+    while(offset<chunk.length){
+      const newline=chunk.indexOf(10,offset);
+      const end=newline<0?chunk.length:newline;
+      if(!dropping){
+        const bytes=chunk.subarray(offset,end);
+        if(size+bytes.length>limit){
+          const head=Buffer.concat([...pieces,bytes],Math.min(256,size+bytes.length)).toString();
+          const id=head.match(/^\s*\{\s*(?:"jsonrpc"\s*:\s*"2.0"\s*,\s*)?"id"\s*:\s*(\d+)/);
+          if(id)oversized(Number(id[1]));
+          dropping=true;
+          pieces=[];
+        }else{
+          pieces.push(bytes);
+          size+=bytes.length;
+        }
+      }
+      if(newline<0)break;
+      if(!dropping&&size)receive(Buffer.concat(pieces,size).toString('utf8'));
+      pieces=[];size=0;dropping=false;
+      offset=end+1;
+    }
+  });
+}
 
 function executable() {
   if (process.env.NEOSWARM_CODEX) return process.env.NEOSWARM_CODEX;
@@ -40,17 +69,18 @@ class Codex {
     child.once('error', close);
     child.once('exit', () => close(new Error('Codex observer disconnected')));
     child.stdin.on('error', close);
-    createInterface({ input: child.stdout }).on('line', line => {
+    child.stdout.on('error',close);
+    readReplies(child.stdout, line => {
       try {
         const message = JSON.parse(line);
         const entry = this.pending.get(message.id);
         if (!entry) return;
-        if (message.error) entry.reject(new Error(message.error.message));
+        if (message.error) entry.reject(Object.assign(new Error(message.error.message),{code:message.error.code}));
         else entry.resolve(message.result);
       } catch { /* Stdout may contain a transient diagnostic. */ }
-    });
+    }, id => this.pending.get(id)?.reject(Object.assign(new Error('Codex reply too large'),{code:'REPLY_LIMIT'})));
     this.ready = this.request('initialize', {
-      clientInfo: { name: 'neoswarm', title: 'NeoSwarm', version: '0.21.0' },
+      clientInfo: { name: 'neoswarm', title: 'NeoSwarm', version: '0.22.4' },
       capabilities: { experimentalApi: true }
     })
       .then(() => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'initialized' }) + '\n'))
@@ -78,4 +108,4 @@ class Codex {
   stop() { this.child?.kill(); }
 }
 
-module.exports = { Codex };
+module.exports = { Codex, readReplies };
