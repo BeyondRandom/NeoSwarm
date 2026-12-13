@@ -80,4 +80,4 @@ Use Windows x64 with Node.js 22.13 or newer and npm. Run `npm ci`, then `npm tes
 
 Explore the [activity sampler](src/activity.cjs), [architecture](src/village.mjs), [harbor](src/harbor.js) and [weather](src/marineWeather.mjs).
 
-Built with OpenAI Codex (GPT-6). Independent community project. The original code, artwork, screenshots and film are available under the [MIT License](LICENSE). Dependencies retain their [own licenses](THIRD-PARTY-NOTICES.txt).
+Built with OpenAI Codex (GPT-6.3 Astra). Independent community project. The original code, artwork, screenshots and film are available under the [MIT License](LICENSE). Dependencies retain their [own licenses](THIRD-PARTY-NOTICES.txt).
