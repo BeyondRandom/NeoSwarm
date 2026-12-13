@@ -17,11 +17,15 @@
 
 ## From a first message to a skyline
 
-| Under construction | Inside a workshop |
-| --- | --- |
-| ![The roof lifts as the new floors assemble](docs/media/growth.gif) | ![Four workers at their desks](docs/media/crew.jpg) |
+<img width="100%" src="docs/media/growth.gif" alt="The observatory roof lifts as new floors assemble beneath it">
 
 The first conversation and its tools shape the foundation. As messages and actions accumulate, the roof lifts, new rooms assemble and the windows light up. Look closely for offset wings, bookshelves and lanterns. The original footprint stays put. After ten additions, only the lookout changes. Your designs are saved locally.
+
+## Inside a workshop
+
+<img width="100%" src="docs/media/crew.jpg" alt="Four workers at their desks around a glowing compass in a lantern-lit workshop">
+
+## Harbor views
 
 | Five projects in autumn | Twelve projects in spring |
 | --- | --- |
