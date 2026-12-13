@@ -9,9 +9,9 @@
 
 [What’s new in v0.22.4](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.4) · [Explore the photo album](docs/GALLERY.md) · [After the Rain · 1080p](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · [Original tour](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-Harbor.mp4)
 
-| Lightning over the channel | After the Rain |
-| --- | --- |
-| [![A branching bolt lights the water beside the lighthouse](docs/media/harbor/lightning.jpg)](docs/media/harbor/lightning.jpg) | [![Three orcas breach beneath a double rainbow](docs/media/harbor/after-rain.gif)](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) |
+## After the Rain
+
+<a href="https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4"><img width="100%" src="docs/media/harbor/after-rain.gif" alt="Three orcas breach beneath a double rainbow"></a>
 
 [Download the 24-second film](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · Includes a brief lightning flash. Watch for the calf between the two adults.
 
@@ -26,8 +26,8 @@ The first conversation and its tools shape the foundation. As messages and actio
 | Five projects in autumn | Twelve projects in spring |
 | --- | --- |
 | ![The ferry approaches a small village](docs/media/harbor/autumn.jpg) | ![Twelve mature projects from above](docs/media/harbor/full.jpg) |
-| **A storm rolls in** | **After the rain** |
-| ![Choppy water on the evening run](docs/media/harbor/storm.jpg) | ![A rainbow behind the rooftops](docs/media/harbor/rainbow.jpg) |
+| **Lightning over the channel** | **After the storm** |
+| ![A branching bolt lights the water beside the lighthouse](docs/media/harbor/lightning.jpg) | ![A rainbow behind the rooftops](docs/media/harbor/rainbow.jpg) |
 
 All screenshots and video come from NeoSwarm using synthetic project histories. The installer opens your own harbor.
 
