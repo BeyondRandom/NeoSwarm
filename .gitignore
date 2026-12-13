@@ -1,0 +1,16 @@
+node_modules/
+release/
+.agents/
+.neoswarm-qa/
+*.log
+.env*
+src/art/
+src/crew.js
+src/floor.js
+src/equipment.js
+src/interactions.js
+src/transport.js
+build/*
+!build/installer.nsh
+!build/installerHeader.bmp
+!build/installerSidebar.bmp

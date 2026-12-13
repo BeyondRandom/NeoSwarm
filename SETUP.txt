@@ -1,0 +1,29 @@
+NEOSWARM   /   Windows connection guide
+
+Start Codex and sign in with your own account. Work in a local thread, then
+open NeoSwarm. It automatically starts your local Codex app-server to read
+recent activity. No key, token, project export or manual pairing is needed.
+Use a new Codex chat for the optional NeoSwarm skill and MCP tools.
+
+If your harbor is empty
+
+1. Check that Codex and NeoSwarm run under the same Windows account with
+   the same CODEX_HOME. Update Codex and open a local thread. Cloud-only
+   work may be unavailable. Restart NeoSwarm.
+2. Setup finds codex.exe on PATH or in the Codex desktop package. For a
+   custom location, set the Windows user environment variable NEOSWARM_CODEX
+   to the full path of codex.exe. Restart the apps and run setup again.
+3. In PowerShell, check connection status without printing project names
+
+   $app = "$env:LOCALAPPDATA\Programs\NeoSwarm"
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$app\resources\integrations\Install-Codex.ps1" -CheckOnly
+
+   Omit -CheckOnly to retry registration. Setup preserves existing custom
+   neoswarm entries. Run codex mcp list locally to review conflicts.
+   The observer works independently of the optional tools.
+
+Privacy
+
+Normal mode can display local paths, chats and command output. Review screenshots
+before sharing them. Never send credentials or private logs in bug reports.
+The optional location search sends the place you type to Open-Meteo.

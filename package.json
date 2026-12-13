@@ -1,0 +1,85 @@
+{
+  "name": "neoswarm",
+  "version": "0.21.0",
+  "description": "A living 3D harbor for Codex projects",
+  "author": "NeoSwarm",
+  "private": true,
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "44.5.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.neoswarm.observatory",
+    "productName": "NeoSwarm",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "!src/art/**/*",
+      "package.json",
+      "!src/crew.js",
+      "!src/floor.js",
+      "!src/interactions.js",
+      "!src/equipment.js",
+      "!src/transport.js"
+    ],
+    "extraResources": [
+      {
+        "from": "integrations",
+        "to": "integrations"
+      },
+      {
+        "from": "src/local.cjs",
+        "to": "integrations/local.cjs"
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.txt",
+        "to": "THIRD-PARTY-NOTICES.txt"
+      },
+      {
+        "from": "SETUP.txt",
+        "to": "SETUP.txt"
+      },
+      {
+        "from": "src/codex.cjs",
+        "to": "integrations/codex.cjs"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "NeoSwarm-Setup-${version}.${ext}",
+      "icon": "src/harbor.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "include": "build/installer.nsh",
+      "allowElevation": false,
+      "installerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerIcon": "src/harbor.ico",
+      "uninstallerIcon": "src/harbor.ico",
+      "createDesktopShortcut": "always"
+    }
+  },
+  "dependencies": {
+    "suncalc": "1.9.0",
+    "three": "^0.180.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BeyondRandom/NeoSwarm.git"
+  }
+}

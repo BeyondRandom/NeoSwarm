@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<title>NeoSwarm · Harbor</title><link rel="stylesheet" href="styles.css">
+</head><body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="mark" viewBox="0 0 32 32"><circle cx="24" cy="7" r="3" fill="currentColor" stroke="none"/><path d="M15 3v16H4Q6 11 15 3Zm4 9 7 7h-7zM3 22h26l-4 4H7ZM2 29q3-2 7 0t7 0 7 0 7 0"/></symbol>
+<symbol id="crew-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="8.5" stroke="#16393e" stroke-width="1.1"/><path fill="#16393e" stroke="none" d="M11.5 5.3v7.3H6.4zM13 7.9l4.7 4.7H13zM5.4 14h13.2l-2.9 3H8.3z"/></symbol>
+<symbol id="run-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="cloud-outline" viewBox="0 0 24 24"><path d="M6.5 18a4.5 4.5 0 0 1-.7-8.95A6.25 6.25 0 0 1 17.5 10a4 4 0 0 1 0 8z"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z"/><circle cx="12" cy="10" r="2"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+<symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+<symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M19.5 9a8 8 0 1 0 .1 6M20 4v5h-5"/></symbol>
+<symbol id="hud-build" viewBox="0 0 24 24"><path d="m4 19 9-9m-4-3 4-4 7 5-5 5zM3 20l2 1 2-2"/></symbol>
+<symbol id="hud-research" viewBox="0 0 24 24"><path d="M12 7Q8 4 3 5v13q5-1 9 2 4-3 9-2V5q-5-1-9 2v13"/></symbol>
+<symbol id="hud-test" viewBox="0 0 24 24"><path d="m12 2 8 4v6q0 5-8 10-8-5-8-10V6zM8 12l3 3 5-6"/></symbol>
+<symbol id="hud-dock" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 5l10 5"/></symbol>
+<symbol id="hud-worker" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V6q0-2 2-2h5l3 3h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2Z" fill="currentColor" fill-opacity=".12"/><path d="M3 10h18"/></symbol>
+<symbol id="lantern" viewBox="0 0 24 24"><path d="M9 3h6m-6 16h6m-3 0v3"/><rect x="5" y="5" width="14" height="12" rx="5" fill="currentColor" fill-opacity=".25"/><path d="M6 9h12M6 13h12"/></symbol>
+<symbol id="collapse" viewBox="0 0 24 24"><path d="M5 5v14m12-13-6 6 6 6"/></symbol>
+</defs></svg>
+<header class="bar">
+<div class="brand"><svg class="brand-mark"><use href="#mark"/></svg>NeoSwarm<small id="app-version" aria-label="App version"></small></div>
+<div class="theme"><svg><use href="#sun"/></svg><label for="theme">Lighting</label>
+<select id="theme"><option value="auto">Auto</option><option value="cycle">20 min cycle</option><option value="cycle10">10 min cycle</option><option value="sunset">Sunset</option><option value="emerald">Emerald</option><option value="cobalt">Sapphire</option><option value="ember">Ruby</option></select>
+<select id="forecast" aria-label="Harbor weather" title="Simulated harbor weather"><option value="auto">Weather · Auto</option><option value="clear">Clear</option><option value="overcast">Overcast</option><option value="fog">Sea fog</option><option value="squall">Storm + fog</option><option value="drizzle">Drizzle</option><option value="rain">Rain</option><option value="gale">Gale</option><option value="thunder">Thunderstorm</option></select>
+<button class="quiet" id="place" aria-expanded="false"><svg><use href="#pin"/></svg><span>Location</span></button></div>
+</header>
+<form class="location" id="location-form" hidden><label for="location">City or coordinates</label><input id="location" placeholder="City or latitude, longitude" maxlength="150"><button type="submit">Save</button><button type="button" id="close-location">Close</button><output id="weather"></output></form>
+<div class="workspace"><nav class="project-browser" id="projects" aria-label="Codex projects">
+<div class="rail-heading"><h2>Projects</h2><button id="refresh" class="icon-only quiet" aria-label="Refresh projects" title="Refresh projects"><svg><use href="#refresh-icon"/></svg></button><button id="hide-projects" class="icon-only quiet" aria-label="Hide projects" title="Hide projects"><svg><use href="#collapse"/></svg></button></div>
+<div class="project-views" role="group" aria-label="Project view"><button data-view="folders" aria-pressed="true">Folders</button><button data-view="unfiled" aria-pressed="false" title="Chats outside project folders">Unfiled</button></div>
+<div class="project-list" id="project-list"><p class="project-empty" role="status">Loading Codex chats…</p></div>
+</nav>
+<main><div class="pane-switch" role="group" aria-label="Project panel">
+<button type="button" id="show-projects" aria-controls="projects" aria-label="Show projects" title="Show projects"><svg><use href="#collapse"/></svg></button>
+<button type="button" id="show-floor" aria-pressed="true"><svg><use href="#mark"/></svg>Harbor</button>
+<button type="button" id="show-logs" aria-pressed="false" aria-controls="logs"><svg><use href="#hud-research"/></svg>Logs</button>
+</div><section class="floor" aria-label="Project harbor">
+<div class="floor-header"><div class="heading"><h1 id="title">Harbor</h1></div>
+<div class="floor-actions"><div id="crew-count" title="Across the harbor. Resting includes timed waits and scheduled Codex checks.">
+<span class="crew-working"><svg aria-hidden="true"><use href="#crew-coin"/></svg><b id="working-count">0</b> working</span>
+<span class="crew-resting"><svg aria-hidden="true"><use href="#run-clock"/></svg><b id="resting-count">0</b> resting</span>
+</div>
+<button id="focus" class="quiet icon-only" aria-label="Enter fullscreen" title="Full screen (Esc to exit)"><svg><use href="#expand"/></svg></button></div></div>
+<div class="stage"><div class="scene">
+<canvas tabindex="0" id="floor" width="1672" height="730" aria-label="Project harbor. Scroll to zoom, drag to pan, right-drag or use arrow keys to orbit. Down lowers to sea level, Up raises the view. Home resets. Click a workshop to enter."></canvas><canvas id="sky" aria-hidden="true"></canvas>
+<button id="leave-screen" aria-label="Exit fullscreen" title="Exit fullscreen (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg></button></div>
+<div class="map-tools">
+<button id="home" title="Return to harbor (Home) · Arrow keys rotate and tilt" aria-label="Return to harbor"><svg><use href="#mark"/></svg></button>
+<button id="plus" title="Zoom in" aria-label="Zoom in">+</button><button id="minus" title="Zoom out" aria-label="Zoom out">−</button>
+<button id="fish-trip" title="Follow a fishing boat" aria-label="Follow a fishing boat" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M2 13h20l-3 5H6zM6 13V8h9l3 5M10 8V3l5 2-5 1M3 21q2-2 4 0t4 0t4 0t4 0"/></svg></button>
+<button id="trail-trip" title="Follow a nature guide" aria-label="Follow a nature guide" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><circle cx="11" cy="4" r="2"/><path d="m4 21 4-7 2-6 4 4 4-1M8 14l5 2 1 5M6 7l-2 6M18 8v13"/></svg></button>
+<button id="shore-trip" title="Visit the beach, then the rocky shore" aria-label="Visit the beach, then the rocky shore" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 10a10 10 0 0 1 19 4L2 10zm5 1q2-6 7-7 3 3 2 9M12 12l-2 7M2 21q3-3 6-1t6 0 7 0M14 4l.5-2"/></svg></button>
+<button id="temple" title="Visit Pine Lantern Temple" aria-label="Visit Pine Lantern Temple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3M5 8q3 0 7-3 4 3 7 3H5Zm3 1v2m8-2v2M3 13q5 0 9-3 4 3 9 3H3Zm3 0v7m12-7v7m-8 0v-4h4v4M3 21h18"/></svg></button>
+<button id="tour" title="Cinematic tour" aria-label="Cinematic tour" aria-pressed="false"><svg><use href="#play"/></svg></button>
+</div><aside id="worker-card" class="worker-card" role="tooltip" hidden>
+<div class="postcard" aria-hidden="true">
+<svg id="harbor-print" viewBox="0 0 300 56" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <g id="cedar"><path fill="#19454a" d="M0 0l-5 10h2l-5 6h4l-6 6H10l-6-6h4l-5-6h2Z"/><path fill="#326159" d="M0 1v19h-7l5-6-3 1 4-7-2 1Z"/></g>
+    <g id="eave"><path fill="#733f34" d="M-12 0h24v10h-24Z"/><path fill="#ffcc72" d="M-10 2h5v5h-5zm7 0h6v5h-6zm8 0h5v5H5z"/>
+    <path fill="#193748" d="M-19 0q10 0 16-8h6q6 8 16 8l-4 3h-30Z"/><path fill="#e4623e" d="M-17 1q17-2 34 0l-3 2h-28Z"/></g>
+  </defs>
+  <g class="moon" fill="#fff4c6"><path d="M181 7a10 10 0 1 0 12 13 9 9 0 0 1-12-13"/><path d="M127 8l1 3 3 1-3 1-1 3-1-3-3-1 3-1zm83-3 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/><circle cx="151" cy="7" r="1"/><circle cx="199" cy="21" r="1"/><circle cx="278" cy="10" r="1"/></g>
+  <g class="sunrise"><circle cx="182" cy="17" r="13" fill="#ffe8ac"/><circle cx="182" cy="17" r="10" fill="#ff784c"/><path stroke="#fff6d4" stroke-width="2" d="M159 20h24m-18 3h7m24-10h14m-8 3h12"/></g>
+  <path fill="var(--far)" d="M0 29l64-7 29 13 26-8 12 2 19-14 7 1 23 16 24-7 8 2 25-11 63 10v18H0Z"/>
+  <path fill="#fff5dc" d="M136 25l14-10 7 1 12 9-11-4 1 3-6-4-5 3v-2Z"/>
+  <path fill="var(--near)" d="M0 27l44 2 38 9 30-9 17 8 16-5 23 7 35-7 9 3 57-16 31 9v17H0Z"/>
+  <path fill="var(--sea)" d="M0 40h300v16H0z"/>
+  <path stroke="#fff1bd" stroke-width="1.25" opacity=".8" d="M175 41h13m-16 3h10m-3 3h13m-18 3h10m-4 3h8M57 48h40m-81 3h21m62-8h12m96 8h11m-13-6h6m41 7h17m-14 2h7"/>
+  <g transform="translate(138 47)"><path fill="#263844" d="M-14-2h29l-6 5H-9Z"/><path fill="#e98048" d="M-12-1H12l-3 2H-9Z"/><path stroke="#433942" stroke-width="1.5" d="M0-21v19"/><path fill="#fff1bf" d="M-2-20q-11 9-10 15h10zm4 5 8 10H2Z"/></g>
+  <use href="#cedar" x="219" y="23"/><use href="#cedar" x="232" y="17"/><use href="#cedar" x="276" y="15"/>
+  <path stroke="#442d36" stroke-width="2" d="M251 4v12"/><circle fill="#ffc570" cx="251" cy="5" r="1.6"/>
+  <use href="#eave" transform="translate(251 16) scale(.76)"/><use href="#eave" transform="translate(251 25) scale(.98)"/><use href="#eave" transform="translate(251 35) scale(1.21)"/>
+  <use href="#cedar" x="286" y="22"/><use href="#cedar" transform="translate(302 9) scale(1.7)"/>
+  <path fill="#153742" d="M194 45l19-3 16 1 6-3 36 1 29-4v14l-28-3-30 1-12-3Z"/>
+  <path stroke="#e35435" stroke-width="2.5" d="M207 43l1-12m10 0 1 12m-14-8h16m-18-5q10 2 20 0"/>
+  <path stroke="#263746" stroke-width="2" d="M202 28q11 3 22 0"/>
+  <path fill="#ffbd64" d="M234 40h34v2h-34zM13 46h10v1H13z"/>
+</svg>
+</div>
+<header><strong></strong><small></small></header>
+<p class="hud-description"></p>
+<div class="next-check" hidden><svg aria-hidden="true"><use href="#run-clock"/></svg><div>Next run <time></time><span></span></div></div>
+<dl class="worker-specs" hidden><div><dt>Model</dt><dd class="worker-model"></dd></div><div><dt>Reasoning</dt><dd class="worker-effort"></dd></div></dl>
+<footer class="totals">
+  <div><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 14 0M17 5a4 4 0 0 1 0 7m1 3q4 1 4 5"/></svg><b></b><span>Working</span></div>
+  <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg><b></b><span>Actions</span></div>
+  <div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h12q3 0 3 3v8q0 3-3 3h-7l-5 4v-4q-3 0-3-3V7q0-3 3-3Z M8 9h8m-8 4h5"/></svg><b></b><span>Messages</span></div>
+</footer>
+<footer class="assignment" hidden><svg aria-hidden="true"><use href="#mark"/></svg><b></b><span></span></footer>
+</aside></div>
+<div class="floor-caption"><span class="lighting-caption"><i></i><span id="lighting-name">Cobalt twilight</span></span><span id="connection" role="status">Connecting to Codex…</span></div>
+</section>
+<section class="terminal" aria-label="Worker activity"><div class="terminal-bar"><h2><svg><use href="#lantern"/></svg>Activity</h2><label class="sr" for="worker">Worker</label><select id="worker"><option value="">All workers</option></select><select id="artifacts" aria-label="Output dock" hidden></select><span id="coverage"></span></div><div id="events" tabindex="0"></div></section>
+<section id="logs" hidden aria-labelledby="logs-title">
+<header class="logs-header"><h1 id="logs-title">Project logs</h1>
+<div class="logs-controls">
+<div class="log-type" role="group" aria-label="Log type"><button type="button" id="log-chat" aria-pressed="true">Chat</button><button type="button" id="log-actions" aria-pressed="false">Actions</button></div>
+<select id="log-worker" aria-label="Filter by worker"><option value="">Everyone</option></select>
+<button type="button" id="log-refresh" title="Refresh logs">Refresh</button>
+</div></header>
+<p id="log-status" role="status"></p><div id="log-entries" tabindex="0" aria-label="Log entries"></div>
+</section>
+</main></div><script src="../node_modules/suncalc/suncalc.js"></script><script type="module" src="renderer.js"></script></body></html>
