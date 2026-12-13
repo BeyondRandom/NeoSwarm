@@ -7,7 +7,13 @@
 
 **Watch your Codex projects grow into a town.** Each local project gets its own workshop. Zoom through the roof to see the crew, hover over a worker to check their assignment, or open **Logs** for the conversation and commands.
 
-[What’s new in v0.22.4](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.4) · [Explore the photo album](docs/GALLERY.md) · [Download the 24-second tour](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Harbor.mp4)
+[What’s new in v0.22.4](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.4) · [Explore the photo album](docs/GALLERY.md) · [After the Rain · 1080p](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · [Original tour](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-Harbor.mp4)
+
+| Lightning over the channel | After the Rain |
+| --- | --- |
+| [![A branching bolt lights the water beside the lighthouse](docs/media/harbor/lightning.jpg)](docs/media/harbor/lightning.jpg) | [![Three orcas breach beneath a double rainbow](docs/media/harbor/after-rain.gif)](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) |
+
+[Download the 24-second film](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · Includes a brief lightning flash. Watch for the calf between the two adults.
 
 ## From a first message to a skyline
 

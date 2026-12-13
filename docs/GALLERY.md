@@ -1,10 +1,22 @@
 # A harbor in the making
 
-[Back to NeoSwarm](../README.md) · [Windows installer](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Windows-x64.exe) · [24-second film](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Harbor.mp4)
+[Back to NeoSwarm](../README.md) · [Windows installer](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Windows-x64.exe) · [After the Rain](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · [Original tour](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-Harbor.mp4)
 
 ![The lighthouse and the returning boats at dusk](media/harbor/drizzle.jpg)
 
 These views come from the NeoSwarm renderer. Synthetic conversations and tool calls shaped the buildings. The camera, season and weather were set for the shoot. Click a picture for a closer look.
+
+## After the Rain
+
+![Lightning strikes the channel between ferries](media/harbor/lightning.jpg)
+
+[Download the film](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · 24 seconds · 1080p · Silent · Contains a brief lightning flash
+
+A storm passes over the lighthouse. Look out to sea as the clouds break and a double rainbow appears. The first orca clears the water, then a calf and a second adult follow.
+
+| First breach | The whole pod |
+| --- | --- |
+| ![An orca framed by the inner rainbow](media/harbor/breach.jpg) | ![A calf jumps as the second adult rises](media/harbor/pod.jpg) |
 
 ## Follow the striped sails
 
