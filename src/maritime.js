@@ -1,7 +1,8 @@
 import {orca} from './whales.js';
 import {intensity} from './sky.js';
 import {beacon,lighthouse} from './beacon.js';
-import {T,batch,group,lamp} from './geometry.js';
+import {keeperTower} from './keeper.js';
+import {T,batch,group} from './geometry.js';
 import {random} from './village.mjs';
 import {progress,route} from './tides.mjs';
 
@@ -97,12 +98,8 @@ export function shoal(boat,index,big){
 export function seascape(world){
   const island=group(world,beacon.x,0,beacon.z),b=batch(island);
   for(let i=0;i<11;i++)b.orb(1.18*Math.sin(i*2.4),.1,1.18*Math.cos(i*2.4),1.67,1.31+.49*Math.sin(i),1.69,0x49526a);
-  for(let j=0;j<6;j++)b.tube(0,.94+.61*j,0,2.16-j*.18,.62,j%2?0xffecd1:0xbe3a31);
-  b.tube(0,4.41,0,1.82,.19,0x202b42);
-  b.tube(0,4.95,0,1.05,.95,0xffdb84,true);
-  for(let j=0;j<8;j++)b.tube(.71*Math.sin(j*.785),4.96,.71*Math.cos(j*.785),.066,1.14,0x253550);
-  b.peak(0,5.8,0,2.09,.89,0x263d50);
-  b.finish();lamp(island,0,5,0,4);
+  b.finish();
+  keeperTower(island);
   const sweep=lighthouse(island);
   const swim=orca(world);
   return (time,day,storm)=>{sweep(time,day);swim(time,storm);};

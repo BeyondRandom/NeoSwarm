@@ -875,11 +875,49 @@ function sampan(world,side){
     });
   };
 }
+// Paper koi hang from the existing cords along the inner edge of the pier.
+export function koiLights(world,side){
+  const strand=group(world),fish=[];
+  const colors=[0xff5839,0x38d4bf,0xffbd42,0x739cff,0xff7956,0xffc348,0x46c3db,0xe56584];
+  for(let i=0;i<8;i++){
+    const u=(i%4+.5)/4,x=side*(10.51+3.88*(Math.floor(i/4)+u));
+    const color=colors[side===1?i:7-i];
+    const knot=group(strand,x,2.72-.41*Math.sin(u*Math.PI),8.91);
+    model(knot,b=>{
+      b.tube(0,-.081,0,.016,.203,brass);
+      b.tube(0,-.166,0,.074,.045,navy);
+      b.orb(0,-.29,0,.46,.263,.243,new T.Color(color).lerp(new T.Color(0xffe4a4),.17),true);
+      for(const sign of [-1,1]){
+        // Forked tail and a small fan-shaped fin on each cheek.
+        b.orb(-.256,-.29+sign*.055,0,.18,.092,.064,color,true).z=-sign*.55;
+        b.orb(-.012,-.33,sign*.107,.137,.062,.04,color).z=.32;
+        b.orb(.125,-.267,sign*.098,.064,.064,.018,ivory,true);
+        b.orb(.132,-.267,sign*.109,.035,.04,.015,navy);
+      }
+      for(let j=-1;j<=1;j++){
+        const size=j<0?.201:j===0?.246:.253;
+        b.rim(-.042+j*.084,-.29,0,size,size*1.06,color).y=Math.PI/2;
+      }
+      b.tube(.211,-.302,0,.087,.032,brass).z=Math.PI/2;
+    });
+    lamp(knot,0,-.29,0,1.05);
+    fish.push(knot);
+  }
+  return (t,day,storm)=>{
+    for(let i=0;i<fish.length;i++){
+      const phase=t*1.64+side*i*.67;
+      fish[i].rotation.set((.095+.28*storm)*Math.sin(phase),
+        (side<0?Math.PI:0)+.31*Math.cos(.73*phase),.1*Math.sin(phase*1.23));
+    }
+  };
+}
+
 export function waterfront(world,porchTrail){
   const orders={visit:null};
   const anglers=[];
   const updates=[seascape(world),beachLife(world,porchTrail,orders,anglers)],boats=[],guides=new Map();
   for(const s of [-1,1]){
+    updates.push(koiLights(world,s));
     model(world,b=>{
       for(let j=0;j<27;j++){
         const x=s*(10.35+j*.36);
@@ -898,7 +936,6 @@ export function waterfront(world,porchTrail){
         for(let k=0;k<9;k++){
           const u=k/8,y=2.72-.41*Math.sin(u*Math.PI);
           b.box(x+s*u*3.88,y,8.91,.5,.038,.045,navy).z=-s*.33*Math.cos(u*Math.PI);
-          if(k%2===1)b.orb(x+s*u*3.88,y-.19,8.91,.27,.37,.27,k%4===1?0xff744a:0xffdb84,true);
         }
       }
     });

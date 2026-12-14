@@ -136,32 +136,51 @@ const samples=(n,type='chat',text='Harbor sketches')=>buildingSignals({turns:[{i
 test('foundations survive new threads, growth, restarts and replayed or incomplete snapshots',()=>{
   assert.equal(growWorkshop('x',{}).state,undefined);
   const start=growWorkshop('x',{z:samples(1)});
-  const next=growWorkshop('x',{z:samples(7)},start.state);
+  const next=growWorkshop('x',{z:samples(17)},start.state);
   assert.equal(next.plan.additions[0].station,'chat');
-  const later=growWorkshop('x',{a:samples(32,'test'),z:samples(7)},JSON.parse(JSON.stringify(next.state)));
+  const later=growWorkshop('x',{a:samples(32,'test'),z:samples(17)},JSON.parse(JSON.stringify(next.state)));
   assert.deepEqual(later.plan.additions[0],next.plan.additions[0]);
   assert.equal(later.plan.additions.at(-1).station,'test');
   assert.deepEqual(later.plan.blocks,start.plan.blocks);
   assert.deepEqual(later.plan.rear,start.plan.rear);
   assert.equal(later.plan.seed,start.plan.seed);
-  for(const threads of [{z:samples(1)},{z:samples(7),a:samples(32,'test')}]){
+  for(const threads of [{z:samples(1)},{z:samples(17),a:samples(32,'test')}]){
     assert.equal(growWorkshop('x',threads,later.state).plan.signature,later.plan.signature);
   }
 });
 test('new message content shapes each extension and the cap keeps evolving at maximum height',()=>{
   const start=growWorkshop('x',{a:samples(1)});
   const extend=(n,text,state=start.state)=>growWorkshop('x',{a:samples(n,'chat',text)},state);
-  const a=extend(7,'Shell'),b=extend(7,'Tide');
+  const a=extend(17,'Shell'),b=extend(17,'Tide');
   assert.notEqual(a.plan.signature,b.plan.signature);
-  const tall=extend(650,'Shell',a.state),final=extend(800,'Shell',tall.state);
+  const tall=extend(4209,'Shell',a.state),final=extend(5233,'Shell',tall.state);
   assert.equal(final.plan.additions.length,10);
   assert.deepEqual(tall.plan.additions.slice(0,-1),final.plan.additions.slice(0,-1));
   assert.notEqual(final.plan.signature,tall.plan.signature);
 });
+test('slower growth keeps saved floors and credits work from the previous schedule',()=>{
+  const start=growWorkshop('x',{a:samples(1)});
+  const advance=(level,state=start.state)=>growWorkshop('x',{a:samples(level+1)},state);
+  assert.equal(advance(15).plan.additions.length,0);
+  assert.equal(advance(632).plan.additions.length,6);
+  const saved={...advance(2672).state,mark:416}; // Original ninth-floor milestone.
+  const pending=advance(620,saved);
+  assert.equal(pending.state,saved);
+  assert.deepEqual(pending.plan.growth,{done:204,needed:1536,lookout:false});
+  const complete=advance(416+1536,pending.state);
+  assert.deepEqual(complete.plan.additions.slice(0,9),saved.additions);
+  assert.deepEqual(complete.plan.growth,{done:0,needed:1024,lookout:true});
+  const oldLookout={...complete.state,mark:632};
+  assert.equal(advance(632+1023,oldLookout).state,oldLookout);
+  const renewed=advance(632+3*1024+11,oldLookout);
+  assert.deepEqual(renewed.plan.growth,{done:11,needed:1024,lookout:true});
+  assert.deepEqual(renewed.plan.additions.slice(0,9),saved.additions);
+  assert.notEqual(renewed.plan.signature,complete.plan.signature);
+});
 test('roof lifts above fixed room geometry for every activity type',async()=>{
   const {T,building}=await import('../src/geometry.js');
   const start=growWorkshop('x',{a:samples(1)});
-  const grown=growWorkshop('x',{a:samples(650)},start.state);
+  const grown=growWorkshop('x',{a:samples(4209)},start.state);
   const roomParts=h=>h.room.children.filter(c=>c.isInstancedMesh).map(c=>Array.from(c.instanceMatrix.array));
   const reference=roomParts(building(new T.Group(),start.plan));
   for(const station of ['test','chat','build','review','research','dock']){
@@ -204,8 +223,8 @@ test('opening old chat history leaves growth unchanged until new activity arrive
   const archived=samples(900);
   const prior={actions:archived.actions,messages:archived.messages,mix:archived.mix};
   const reopened=growWorkshop('x',{a:first,b:{...archived,prior}},start.state);
-  assert.deepEqual(reopened.plan.growth,{done:0,needed:6,lookout:false});
-  const next=growWorkshop('x',{a:first,b:{...samples(906),prior}},reopened.state);
+  assert.deepEqual(reopened.plan.growth,{done:0,needed:16,lookout:false});
+  const next=growWorkshop('x',{a:first,b:{...samples(916),prior}},reopened.state);
   assert.equal(next.plan.additions.length,1);
   assert.equal(next.plan.additions[0].station,'chat');
 });
@@ -222,8 +241,8 @@ test('construction can wind back and restore exact finished brick transforms',as
   const {assemble,sharedCourses}=await import('../src/construction.js');
   const {T,building}=await import('../src/geometry.js');
   const base=growWorkshop('x',{a:samples(1)});
-  const grown=growWorkshop('x',{a:samples(650)},base.state);
-  const renewed=growWorkshop('x',{a:samples(800)},grown.state);
+  const grown=growWorkshop('x',{a:samples(4209)},base.state);
+  const renewed=growWorkshop('x',{a:samples(5233)},grown.state);
   assert.equal(sharedCourses(grown.plan,renewed.plan),9);
   const {lifts}=building(new T.Group(),grown.plan,0);
   const matrices=()=>lifts.flatMap(l=>l.extension.children.map(m=>m.instanceMatrix.array.slice()));
@@ -233,5 +252,82 @@ test('construction can wind back and restore exact finished brick transforms',as
     if(t===0)assert.ok(lifts.every(l=>!l.extension.visible&&l.capRoot.position.equals(l.start)));
     if(t===.45)assert.notDeepEqual(matrices(),finished);
     if(t===1)assert.deepEqual(matrices(),finished);
+  }
+});
+
+test('the same activity inherits each wing’s footprint and roof vocabulary',async()=>{
+  const {storey}=await import('../src/geometry.js');
+  const base={x:0,z:0,w:6,d:4,facets:0,taper:.206,rise:.32};
+  const below={...base,z:.48/.82,d:4/.82};
+  const record={stamp:523132,station:'build'};
+  const layer=(motif,index=1,facets=0)=>storey({...base,motif,facets},below,record,index);
+  assert.equal(layer('gate').split,true);
+  assert.equal(layer('mill',0).split,true);
+  assert.equal(layer('garden').gallery,true);
+  assert.equal(layer('lodge').gallery,false);
+  assert.ok(layer('spire',7).w<layer('spire',0).w);
+  for(const frame of [layer('orrery'),layer('kiln'),layer('lodge',1,2)]){
+    assert.ok(frame.drum);
+    assert.equal(frame.w,frame.d);
+  }
+  assert.deepEqual(layer('orrery'),layer('orrery'));
+  assert.notDeepEqual(layer('orrery'),storey({...base,motif:'orrery'},below,{...record,stamp:89223},1));
+});
+
+test('lit rooms share a clock across panes and keep separate geometry from lanterns',async()=>{
+  const {T,batch}=await import('../src/geometry.js');
+  const {windowMaterial,windowTime}=await import('../src/windows.js');
+  const group=new T.Group(),b=batch(group);
+  for(let i=0;i<2;i++)b.box(i,1,1,1,1,1,0xffffff,{seed:.25,start:i/2,width:.5});
+  b.box(0,0,0,1,1,1,0xffffff,true);
+  b.finish();
+  const [screens,lantern]=group.children;
+  assert.equal(screens.material,windowMaterial(2));
+  assert.deepEqual([...screens.geometry.attributes.screenBay.array],[.25,0,.5,0,.25,.5,.5,0]);
+  assert.equal(lantern.geometry.attributes.screenBay,undefined);
+  assert.equal(screens.userData.bundle,undefined);
+  const shaders=[0,1,2].map(i=>{
+    const program={vertexShader:'',fragmentShader:'',uniforms:{}};
+    windowMaterial(i).onBeforeCompile(program);
+    return program.uniforms;
+  });
+  windowTime(42,.5);
+  assert.ok(shaders.every(s=>s.windowClock.value===42&&s.daylight.value===.5));
+  assert.ok(shaders[0].activity.value<shaders[1].activity.value&&shaders[1].activity.value<shaders[2].activity.value);
+  let disposed=false;
+  screens.geometry.addEventListener('dispose',()=>{disposed=true;});
+  screens.dispose();
+  assert.ok(disposed);
+});
+
+test('A-frame tiles stay separated along both slopes at every lodge pitch',async()=>{
+  const {building,T}=await import('../src/geometry.js');
+  const matrix=new T.Matrix4();
+  for(const tiers of [1,2,3])for(let pitch=0;pitch<21;pitch++){
+    const plan=blueprint('roof',{a:samples(4)});
+    plan.blocks[0].motif='lodge';
+    plan.tiers=tiers;
+    plan.plan=pitch<<12;
+    const cap=building(new T.Group(),plan).crowns[0].parent;
+    const rows=[[],[]];
+    for(const mesh of cap.children){
+      if(!mesh.isInstancedMesh)continue;
+      for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,matrix);
+        const e=matrix.elements;
+        // Sample the central column on either side of the ridge.
+        if(Math.abs(e[14])>1e-5||Math.abs(e[10]-.48)>1e-5)continue;
+        rows[Number(e[1]>0)].push({x:e[12],y:e[13],length:Math.hypot(e[4],e[5])});
+      }
+    }
+    for(const tiles of rows){
+      assert.equal(tiles.length,16);
+      tiles.sort((a,b)=>a.y-b.y);
+      for(let i=1;i<tiles.length;i++){
+        const a=tiles[i-1],b=tiles[i];
+        const gap=Math.hypot(a.x-b.x,a.y-b.y)-(a.length+b.length)/2;
+        assert.ok(gap>.01&&gap<.014);
+      }
+    }
   }
 });

@@ -2,9 +2,49 @@
 
 [Back to NeoSwarm](../README.md) · [Windows installer](https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Windows-x64.exe) · [After the Rain](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · [Original tour](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-Harbor.mp4)
 
-![The lighthouse and the returning boats at dusk](media/harbor/drizzle.jpg)
-
 These views come from the NeoSwarm renderer. Synthetic conversations and tool calls shaped the buildings. The camera, season and weather were set for the shoot. Click a picture for a closer look.
+
+## Harbor Lights
+
+**Art update · v0.22.5** · [Release notes](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.5) · [Changelog](../CHANGELOG.md)
+
+![Twelve workshops overlooking the evening ferry](media/harbor-lights/glow.jpg)
+
+### Where the channel bends
+
+Three windows wind up the tower. Turn the camera sideways and the brickwork hides the recessed glass. The renderer draws the painted bricks and mortar from code.
+
+![Painted masonry and a copper roof in daylight](media/harbor-lights/day.jpg)
+
+| Fishing boats at sunset | A ferry in the fog |
+| :---: | :---: |
+| ![Boats pass the lighthouse at sunset](media/harbor-lights/dusk.jpg) | ![A ferry approaches the light through a bank of fog](media/harbor-lights/mist.jpg) |
+
+### A walk to the fish market
+
+![Visitors passing under a cord of paper koi](media/harbor-lights/line.jpg)
+
+| Lanterns after dark | The late shift |
+| :---: | :---: |
+| ![Four paper koi glowing outside a stall](media/harbor-lights/close.jpg) | ![Lights in the workshop windows above the pier](media/harbor-lights/midnight.jpg) |
+
+### Twelve projects, three stages
+
+These are the same twelve projects. Follow the round towers as new work adds rooms between the original workshops and their roofs.
+
+![The first workshops on the waterfront](media/harbor-lights/first.jpg)
+
+| New floors | The mature skyline |
+| :---: | :---: |
+| ![Several floors take shape above the original island plots](media/harbor-lights/heights.jpg) | ![A harbor of tall workshops seen from the opposite bank](media/harbor-lights/summer.jpg) |
+
+| Across the cherry trees | Behind the harbor |
+| :---: | :---: |
+| ![Workshops above the market framed by cherry blossoms](media/harbor-lights/banks.jpg) | ![A view of the rear elevations across open water](media/harbor-lights/back.jpg) |
+
+![Gold and green window galleries above the night market](media/harbor-lights/paper.jpg)
+
+![The twelve projects at night, with boat wakes in the channel](media/harbor-lights/night.jpg)
 
 ## After the Rain
 
@@ -43,6 +83,8 @@ The same twelve projects share these piers. Compare the first rooftops with the 
 ![The morning ferry between the market stalls](media/harbor/ferry.jpg)
 
 ## A change in the weather
+
+![The original lighthouse and returning boats at dusk](media/harbor/drizzle.jpg)
 
 | The evening crossing | A storm moves in |
 | --- | --- |

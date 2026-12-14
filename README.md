@@ -3,17 +3,29 @@
 <p align="center"><strong>A little fishing town for your Codex projects</strong><br>Windows x64 · Three.js · MIT</p>
 <p align="center"><a href="https://github.com/BeyondRandom/NeoSwarm/releases/latest/download/NeoSwarm-Windows-x64.exe"><b>Download for Windows</b></a> · <a href="https://github.com/BeyondRandom/NeoSwarm/releases/latest">Release notes</a> · <a href="docs/GALLERY.md">Photo album</a> · <a href="#install-with-an-agent">Agent setup</a></p>
 
-![Twelve workshops above the harbor at sunset, with the ferry heading home](docs/media/harbor/golden-hour.jpg)
+![The evening ferry approaches twelve growing workshops at sunset](docs/media/harbor-lights/glow.jpg)
 
 **Watch your Codex projects grow into a town.** Each local project gets its own workshop. Zoom through the roof to see the crew, hover over a worker to check their assignment, or open **Logs** for the conversation and commands.
 
-[What’s new in v0.22.4](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.4) · [Explore the photo album](docs/GALLERY.md) · [After the Rain · 1080p](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · [Original tour](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-Harbor.mp4)
+## Art update · v0.22.5 · Harbor Lights
+
+Follow the ferry past the painted brick lighthouse. Three arched windows trace the staircase inside. At the market, paper koi sway above the pier. Look up at the workshops after dusk and you might catch a shadow crossing a lit window.
+
+![The striped lighthouse and fishing boats in the last light of the day](docs/media/harbor-lights/dusk.jpg)
+
+| Koi lanterns at the market | Late shift above the docks |
+| :---: | :---: |
+| ![Glowing paper fish over the pier](docs/media/harbor-lights/line.jpg) | ![Warm windows in a round tower above striped market stalls](docs/media/harbor-lights/paper.jpg) |
+
+[See all 14 new photographs](docs/GALLERY.md#harbor-lights) · [Changelog](CHANGELOG.md) · [Get v0.22.5](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.5)
 
 ## After the Rain
 
 <a href="https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4"><img width="100%" src="docs/media/harbor/after-rain.gif" alt="Three orcas breach beneath a double rainbow"></a>
 
 [Download the 24-second film](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-After-the-Rain.mp4) · Includes a brief lightning flash. Watch for the calf between the two adults.
+
+[Watch the original harbor tour](https://github.com/BeyondRandom/NeoSwarm/releases/download/v0.22.4/NeoSwarm-Harbor.mp4)
 
 ## From a first message to a skyline
 

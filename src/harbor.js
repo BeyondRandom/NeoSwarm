@@ -1,4 +1,5 @@
 import {drawBundles} from './bundles.js';
+import {windowMaterial,windowTime} from './windows.js';
 import {assemble,sharedCourses} from './construction.js';
 import {harborTide,oceanFields,oceanSurface,waveTexture} from './ocean.js';
 import {gulls} from './gulls.js';
@@ -183,13 +184,19 @@ export function harbor(canvas,onSelect){
     lightRoof(h,h.p);
   }
   function lightRoof(h,p){
+    const {working,resting}=crewCounts([p],Date.now());
+    const activity=working?2:resting?1:0;
+    if(h.windowRoot!==h.node||h.activity!==activity){
+      h.windowRoot=h.node;h.activity=activity;
+      h.node.traverse(o=>{if(o.userData.shoji)o.material=windowMaterial(activity);});
+    }
     if(h.litRoof!==h.roof||h.litLive!==p.live){
       h.litRoof=h.roof;h.litLive=p.live;
       h.roof.traverse(o=>{
-        if(!o.instanceColor || !o.material.isMeshBasicMaterial)return;
+        if(!o.instanceColor || !o.material.isMeshBasicMaterial || o.userData.shoji)return;
         o.userData.bright ??= o.instanceColor.array.slice();
         const colors=o.instanceColor.array;
-        const intensity=p.live?1:(o.userData.shoji ? .72 : .25);
+        const intensity=p.live?1:.25;
         for(let i=0;i<colors.length;i++)colors[i]=o.userData.bright[i]*intensity;
         o.instanceColor.needsUpdate=true;
       });
@@ -410,6 +417,7 @@ export function harbor(canvas,onSelect){
     else refreshBuilding(reduced);
     span=Math.max(44,aspect*(32.5+Math.ceil((plots.length-5)/3)*6));
     const day=brightness??(mode==='emerald'?1:mode==='cobalt'?.32:0);
+    windowTime(t,day);
     const sky=marineWeather(t,forecast,seasonDate);
     const fade=reduced||!t||dt===t?1:1-Math.exp(-dt*1.35);
     storm+=(sky.rain-storm)*fade;

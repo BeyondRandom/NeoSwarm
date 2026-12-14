@@ -168,8 +168,10 @@ function rearElevation(threads,mix,width){
 }
 
 // Keep the first observed architecture, including the original roof and wings.
-// Milestones count unique thread totals, never polls or visible workers.
-const milestones=[6,14,26,44,72,112,176,272,416,632];
+// Charge each floor from the last saved mark. Older workshops keep both
+// their existing floors and every action/message earned since the last one.
+const layerCosts=[16,32,64,96,160,256,384,640,1024,1536];
+const lookoutCost=1024;
 export function growWorkshop(key,threads,previous){
   const entries=Object.entries(threads).sort(([a],[b])=>a.localeCompare(b));
   const base=previous?.base??blueprint(key,threads);
@@ -181,8 +183,7 @@ export function growWorkshop(key,threads,previous){
   const earlier=archived.reduce((n,s)=>n+s.messages+s.actions,0);
   const level=total-base.actions-base.messages-earlier;
   let state=previous??{base,additions:[],mark:0,mix:base.mix,messages};
-  const next=milestones[state.additions.length]??state.mark+96;
-  if(level>=next){
+  if(level-state.mark>=(layerCosts[state.additions.length]??lookoutCost)){
     const mix={...base.mix};
     for(const type of Object.keys(mix))mix[type]=entries.reduce((n,[,s])=>n+(s.mix[type]||0),0);
     const recentMessages=messages-archived.reduce((n,s)=>n+s.messages,0);
@@ -193,10 +194,15 @@ export function growWorkshop(key,threads,previous){
     const ink=hash(entries.map(([,s])=>s.ink??s.courses.join(',')).join('|'));
     const additions=state.additions.slice();
     // New courses are permanent. At the height limit only the lookout changes.
-    const complete=milestones.filter(at=>level>=at).length;
-    const last=milestones.at(-1);
-    const mark=complete===milestones.length?last+96*Math.floor((level-last)/96):milestones[complete-1];
-    for(let i=Math.min(additions.length,milestones.length-1);i<complete;i++){
+    let mark=state.mark;
+    const last=layerCosts.length-1;
+    for(let i=Math.min(additions.length,last);i<=last;i++){
+      if(i===additions.length){
+        if(level-mark<layerCosts[i])break;
+        mark+=layerCosts[i];
+      }
+      // On a large catch-up only build the latest version of the lookout.
+      if(i===last)mark+=lookoutCost*Math.floor((level-mark)/lookoutCost);
       const stamp=hash(ink+'|'+i+'|'+mark);
       let pick=stamp%Math.max(work,1);
       const station=weights.find(([,amount])=>(pick-=amount)<0)?.[0]??'chat';
@@ -208,7 +214,7 @@ export function growWorkshop(key,threads,previous){
     state={...state,additions,mark,mix,messages:recentMessages};
   }
   const signature=state.additions.length?base.signature+'|'+state.additions.map(a=>a.stamp).join('.'):base.signature;
-  const goal=milestones[state.additions.length];
-  const growth={done:Math.max(0,level-state.mark),needed:goal?goal-state.mark:96,lookout:!goal};
+  const cost=layerCosts[state.additions.length];
+  const growth={done:Math.max(0,level-state.mark),needed:cost??lookoutCost,lookout:!cost};
   return {state,plan:{...base,foundation:base.signature,actions,messages,additions:state.additions,signature,growth}};
 }

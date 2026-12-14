@@ -1,3 +1,4 @@
+import {glazeWindows} from './windows.js';
 import {cherryTuft,registerTuft} from './sakura.js';
 import {beach} from './beach.js';
 import {portrait,spectacles,strawHat} from './people.js';
@@ -43,11 +44,11 @@ export function group(parent,x=0,y=0,z=0){
 export function batch(root){
   const shapes=new Map();
   function shape(geometry,x,y,z,w,h,d,color,light=false){
-    const key=geometry.id+'-'+light;
+    const key=geometry.id+'-'+(typeof light==='object'?'shoji':light);
     if(!shapes.has(key))shapes.set(key,{geometry,light,parts:[]});
     // Bricks only need their transform, never a scene graph or event handlers.
     const rotation=new T.Euler();
-    shapes.get(key).parts.push({x,y,z,w,h,d,rotation,color});
+    shapes.get(key).parts.push({x,y,z,w,h,d,rotation,color,light});
     return rotation;
   }
   const box=(...args)=>shape(cube,...args), orb=(...args)=>shape(ball,...args);
@@ -59,8 +60,8 @@ export function batch(root){
     const part=new T.Object3D(),tint=new T.Color();
     for(const {geometry,light,parts} of shapes.values()){
       const mesh=new T.InstancedMesh(geometry,light==='obsidian'?obsidian:light?luminous:lit,parts.length);
-      if(light==='shoji')mesh.userData.shoji=true;
-      if(parts.length<=48)mesh.userData.bundle=geometry.id+":"+mesh.material.id;
+      if(light==='shoji'||typeof light==='object')glazeWindows(mesh,parts);
+      else if(parts.length<=48)mesh.userData.bundle=geometry.id+":"+mesh.material.id;
       // Batch leaves are identity transforms. The parent carries the pose.
       mesh.matrixAutoUpdate=false;
       parts.forEach(({x,y,z,w,h,d,rotation,color},i)=>{
@@ -633,7 +634,7 @@ function superstructure(roof,b,p,palette){
         const step=w/bays,px=x+(i-(bays-1)/2)*step;
         b.box(px,y+height*.55,front,step*.77,height*.74,.116,black);
         const color=pattern()<.19?jewel:glass;
-        b.box(px,y+height*.55,front+side*.07,step*.65,height*.57,.064,color,true);
+        b.box(px,y+height*.55,front+side*.07,step*.65,height*.57,.064,color,'shoji');
         b.box(px,y+height*.55,front+side*.115,.043,height*.63,.045,red);
         b.box(px,y+height*.62,front+side*.119,step*.7,.043,.045,red);
         if(side===1)lamp(roof,px,y+height*.55,front+.25,1.47);
@@ -643,7 +644,7 @@ function superstructure(roof,b,p,palette){
         b.box(x+end*w/2,top-.14,front,.26,.13,.26,trim);
       }
       for(let j=-1;j<=1;j++){
-        b.box(x+side*(w/2+.08),y+height*.56,z+j*d*.28,.065,height*.54,d*.19,glass,true);
+        b.box(x+side*(w/2+.08),y+height*.56,z+j*d*.28,.065,height*.54,d*.19,glass,'shoji');
       }
       b.box(x,y+.14,front+side*.23,w+.43,.11,.54,black);
       b.box(x,y+.5,front+side*.45,w+.4,.065,.074,trim);
@@ -682,7 +683,7 @@ function superstructure(roof,b,p,palette){
     const count=12+2*p.windows;
     for(let i=0;i<count;i++){
       const a=i*2*Math.PI/count,x=Math.sin(a)*radius,z=Math.cos(a)*radius;
-      b.box(x,h*.55,z,5.3*radius/count,h*.74,.15,i%4?glass:jewel,true).y=a;
+      b.box(x,h*.55,z,5.3*radius/count,h*.74,.15,i%4?glass:jewel,'shoji').y=a;
       b.box(x,h*.55,z,.055,h,.21,trim).y=a;
     }
     for(let j=0;j<9;j++){
@@ -712,12 +713,27 @@ function superstructure(roof,b,p,palette){
     }
   }else if(p.form==='lodge'){
     const x=-side*.52,h=4.2*scale+.27*p.tiers;
-    for(let i=0;i<16;i++){
-      const u=i/16,w=(1-u)*6;
-      b.box(x,.12+h*u,0,w,h/16,4.4,i%4?red:black);
-      if(i<8)for(let j=-2;j<=2;j++)b.box(x+j*.54,.14+h*u,2.23,.46,h/16-.047,.09,glass,true);
+    // Half a row overhangs the eave. End the last row at the ridge.
+    // The dark deck seals the joints without coplanar tile faces.
+    const rows=16,slope=Math.hypot(h,3),angle=Math.atan2(3,h);
+    const step=slope/(rows-.5),middle=(rows-1)*.5/(rows-.5);
+    for(const s of [-1,1]){
+      b.box(x+s*(3*(1-middle)+.09),h*middle,0,.19,rows*step,5.36,dark).z=s*angle;
+    }
+    for(let i=0;i<rows;i++){
+      const u=i/rows,w=(1-u)*6,t=i/(rows-.5);
+      b.box(x,.12+h*u,0,w,h/rows,4.4,i%4?red:black);
+      // Thin, recessed paper keeps the glowing sides from swallowing the
+      // lattice at an oblique angle. One shadow spans four panes vertically.
+      if(i===0||i===4){
+        const mid=.14+h*(i+1.5)/rows;
+        for(let j=-2;j<=2;j++){
+          b.box(x+j*.54,mid,2.2,.46,4*h/rows-.047,.026,glass,'shoji');
+        }
+        for(let k=-1;k<=1;k++)b.box(x,mid+k*h/rows,2.23,2.68,.042,.046,black);
+      }
       for(const s of [-1,1])for(let j=-5;j<=5;j++){
-        b.box(x+s*(w/2+.09),h*u,j*.49,.29,.46,.48,pick(tiles)).z=s*Math.atan(3/h);
+        b.box(x+s*(3*(1-t)+.09),h*t,j*.49,.29,step-.012,.48,pick(tiles)).z=s*angle;
       }
     }
     b.box(x,h,0,.42,.38,5.8,trim);
@@ -725,7 +741,7 @@ function superstructure(roof,b,p,palette){
     b.orb(x,h*.67,2.28,1.2,1.2,.18,jewel,true);
     b.hoop(x,h*.67,2.38,1.24,trim);
     for(const s of [-1,1]){
-      b.box(x+s*1.57,h*.48,2.59,.14,Math.hypot(h,3),.11,trim).z=s*Math.atan(3/h);
+      b.box(x+s*1.57,h*.48,2.59,.14,slope,.11,trim).z=s*angle;
       lantern(b,x+s*1.86,.56,2.42);
     }
     summit=tower(side*2.83,1.02,1.65,1,2);
@@ -903,7 +919,7 @@ function waterside(b,width,rear,palette){
       for(const s of [-1,1]){
         const px=x+s*span*.245;
         b.box(px,1.15,-3.08,span*.45,1.73,.065,timber);
-        b.box(px,1.19,-3.13,span*.35,1.46,.045,paper,true);
+        b.box(px,1.19,-3.13,span*.35,1.46,.045,paper,'shoji');
         for(let k=0;k<4;k++)b.box(px,.61+k*.29,-3.17,span*.4,.059,.046,ink);
         b.box(px,1.94,-3.23,span*.46,.66,.06,cloth);
         b.box(px,1.68,-3.27,span*.46,.036,.032,gold);
@@ -924,7 +940,7 @@ function waterside(b,width,rear,palette){
       b.box(x,(top+sill)/2,-3,span,top-sill+.1,.11,ink);
       for(let j=0;j<lights;j++){
         const px=x+span*((j+.5)/lights-.5);
-        b.box(px,(top+sill)/2,-3.07,span/lights-.06,top-sill,.055,(weave>>j)&1?paper:0xffad57,true);
+        b.box(px,(top+sill)/2,-3.07,span/lights-.06,top-sill,.055,(weave>>j)&1?paper:0xffad57,'shoji');
       }
       for(const y of [top-.31,sill+.22])b.box(x,y,-3.12,span,.058,.07,timber);
     }
@@ -980,7 +996,51 @@ export function setback(block,previous,stamp){
   return {x,z,w,d};
 }
 
+// Preserve the wing's section even when several additions arrive in one poll.
+// Each stamp describes a permanent storey, independent of later growth.
+export function storey(block,below,record,index){
+  const {stamp,station}=record;
+  const {motif,facets,taper,rise}=block;
+  const frame=setback(block,below,stamp);
+  const drum=facets===2||motif==='orrery'||motif==='kiln';
+  const rhythm=2+Math.round(taper*10)%2;
+  const landing=(index+facets)%rhythm===0;
+  const gallery=motif==='garden'||(landing&&motif!=='kiln')||station==='dock';
+  const split=!drum&&frame.w>=3.15&&(motif==='gate'?!landing:motif==='mill'&&landing);
+  if(motif==='spire'){
+    const taperStep=1-Math.min(.21,index*(.025+taper*.06));
+    frame.w*=taperStep;
+    frame.d*=taperStep;
+  }
+  if(drum){
+    const {w:setbackWidth,d:setbackDepth}=frame;
+    const diameter=Math.min(frame.w,frame.d,below.w*1.22,below.d*1.22);
+    frame.w=frame.d=diameter;
+    // A round tower has less bearing surface at its corners.
+    const follow=(from,to,extent)=>T.MathUtils.clamp(T.MathUtils.lerp(from,to,.51),
+      to-(extent-diameter)/2,to+(extent-diameter)/2);
+    frame.x=follow(below.x,frame.x,setbackWidth);
+    frame.z=follow(below.z,frame.z,setbackDepth);
+  }
+  const tall=motif==='gate'||motif==='lodge'||motif==='orrery';
+  return {...frame,drum,motif,gallery,landing,split,
+    height:.55+rise*.55+((stamp>>>13)%4)*.065+(tall?.15:0)+(gallery?.09:0)};
+}
+
 function corbels(b,below,above,y,tile){
+  if(above.drum){
+    const r=below.w/2;
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,s=Math.sin(a),c=Math.cos(a);
+      const x=below.x+s*r,z=below.z+c*(below.d/2);
+      const dx=above.x+s*above.w/2-x,dz=above.z+c*above.d/2-z;
+      const run=Math.hypot(dx,dz);
+      if(run<.12||dx*s+dz*c<0)continue;
+      b.box(x+dx/2,y-.14,z+dz/2,.095,.105,Math.hypot(run,.28)+.08,tile)
+        .set(-Math.atan2(.28,run),Math.atan2(dx,dz),0,'YXZ');
+    }
+    return;
+  }
   // The projecting sill is braced back into the storey immediately below.
   for(const along of [false,true])for(const sign of [-1,1]){
     const edge=p=>along?p.z+sign*p.d/2:p.x+sign*p.w/2;
@@ -1001,56 +1061,116 @@ function corbels(b,below,above,y,tile){
 }
 
 // Build a band of timber, windows and tile under the existing roof.
-function course(b,record,x,y,z,w,d,palette){
+function course(b,record,frame,y,palette){
   const {station,stamp}=record;
-  const [tile,ridge,paint,jewel,glass]=palette;
-  const height=.68+(stamp%4)*.078;
+  const {x,z,drum,motif,gallery,landing,height}=frame;
+  const [roof,ridge,lacquer,jewel,glass]=palette;
+  const dye={research:0x388f85,test:0x537ab8,build:0xc96038,review:0x779953,
+    dock:0x237e9b,chat:0xc45c78}[station];
+  const blend=(a,b,t)=>new T.Color(a).lerp(new T.Color(b),t).getHex();
+  const papers=[0xffbc60,0xffdf97,glass,blend(glass,jewel,.72)];
+  const paint=blend(lacquer,dye,.23+.13*((stamp>>>18)%4));
+  const tile=blend(roof,landing?ridge:dye,landing?.56:.12);
+  const inset=gallery?Math.min(.39,Math.min(frame.w,frame.d)*.12):0;
+  const w=frame.w-2*inset,d=frame.d-2*inset;
   const randomDetail=random(stamp);
-  const eave=station==='review'||station==='dock'||(stamp&8);
+  const eave=gallery||motif==='spire'||motif==='junk'||(stamp&8);
   const top=y+height,mid=y+height*.46;
-  b.box(x,y+height/2,z,w-.25,height-.018,d-.25,ink);
-  // A continuous sill, lacquer beam and gilt drip edge tie all four faces together.
-  b.box(x,y+.059,z,w+.13,.118,d+.13,paint);
-  b.box(x,y+.129,z,w+.16,.026,d+.16,gold);
-  b.box(x,top-.058,z,w+.16,.11,d+.16,tile);
-  for(let face=0;face<4;face++){
-    const along=face%2,side=face<2?1:-1;
-    const span=along?d:w,offset=(along?w:d)/2;
-    const bays=Math.max(2,Math.round(span/(.72+((stamp>>>4)%4)*.085)));
+  function slab(v,h,extra,color){
+    if(drum)b.tube(x,v,z,w+extra,h,color);
+    else b.box(x,v,z,w+extra,h,d+extra,color);
+  }
+  // A covered passage between two independently glazed pavilions.
+  if(frame.split){
+    const gap=frame.w*(.21+.035*((stamp>>>17)%3));
+    const width=Math.min((frame.w-gap)/2,motif==='mill'?frame.d:Infinity);
+    for(const side of [-1,1]){
+      const wing={...frame,x:x+side*(gap+width)/2,w:width,split:false,
+        drum:motif==='mill',gallery:false};
+      if(wing.drum)wing.d=width;
+      course(b,{station,stamp:(stamp+side*7919)>>>0},wing,y,palette);
+      const edge=z+side*(wing.d/2-.13);
+      b.box(x,y+.28,edge,gap,.043,.058,paint);
+      for(let i=-2;i<=2;i++)b.box(x+i*gap/5,y+.2,edge,.034,.16,.036,timber);
+      b.tube(x,top-.19,edge,.025,.2,timber);
+      b.orb(x,top-.33,edge,.166,.219,.166,glass,true);
+    }
+    b.box(x,y+.063,z,frame.w,.112,frame.d,tile);
+    b.box(x,top-.055,z,frame.w+.08,.104,frame.d+.08,ridge);
+    return height;
+  }
+  slab(y+height/2,height-.018,-.25,ink);
+  slab(y+.059,.118,.13+2*inset,paint);
+  slab(y+.129,.026,.16+2*inset,landing?gold:ridge);
+  slab(top-.058,.11,.16+2*inset,tile);
+  const faces=drum?12:4;
+  for(let face=0;face<faces;face++){
+    // Match the apothem and chord of the actual twelve-sided cylinder.
+    const angle=(face+(drum?.5:0))*2*Math.PI/faces;
+    const s=Math.sin(angle),cos=Math.cos(angle);
+    const span=drum?w*Math.sin(Math.PI/12):face%2?d:w;
+    const offset=drum?w/2*Math.cos(Math.PI/12):(face%2?w:d)/2;
+    const bays=Math.max(drum?1:2,Math.round(span/(.72+((stamp>>>4)%4)*.085)));
     const pitch=span/bays;
     // Local coordinates follow each facade, with positive depth facing outside.
     function part(u,v,out,width,h,depth,c,lit=false){
-      return along?b.box(x+side*(offset+out),v,z+u,depth,h,width,c,lit)
-        :b.box(x+u,v,z+side*(offset+out),width,h,depth,c,lit);
+      return b.box(x+u*cos+(offset+out)*s,v,z-u*s+cos*(offset+out),width,h,depth,c,lit)
+        .set(0,angle,0,'YXZ');
     }
-    function slant(rotation,a){if(along)rotation.x=-a;else rotation.z=a;}
+    function slant(rotation,a){rotation.z=a;}
     const firstLit=(stamp>>>face)%bays;
     const windowH=height-.314;
-    const panes=pitch>.8?3:2;
+    const panes=pitch>.8?3:pitch>.46?2:1;
     const unit=(pitch-.09)/panes;
     for(let j=0;j<bays;j++){
       const u=pitch*(j+.5)-span/2;
       // Recessed shoji with individual panes, a clerestory and deep timber reveals.
-      // Keep one room awake and one asleep even on a narrow two-bay facade.
-      const lit=j===firstLit||(j!==(firstLit+1)%bays&&randomDetail()>.42);
-      const paper=[0xffbc60,0xffdf97,glass,0xff9f50][(stamp+j+face)%4];
+      // Keep the same lighting schedule across panes and their transoms.
+      const seed=(Math.imul(stamp^Math.imul(face,7919)^j,0x9e3779b1)>>>0)/4294967296;
+      const preferred=bays===1?(face+stamp)%3!==0:j===firstLit||(j!==(firstLit+1)%bays&&randomDetail()>.42);
+      const paper=papers[(stamp+j+face)%4];
       part(u,mid,-.081,pitch-.012,windowH+.052,.075,ink);
       for(let k=0;k<panes;k++){
         const center=u+unit*(k-(panes-1)/2);
-        const screen=lit&&k===0&&j%3===0;
+        const screen=preferred&&k===0&&j%3===0;
+        const pane={seed,start:k/panes,width:1/panes};
         part(center,mid-.048,-.026,unit-.022,windowH-.123,.03,
-          lit?(screen?0xd58242:paper):k===0?0x375365:0x20384e,lit?'shoji':false);
-        part(center,mid+windowH/2-.049,-.022,unit-.022,.077,.034,lit?0xffedb3:0x507080,lit?'shoji':false);
+          screen?0xd58242:paper,pane);
+        part(center,mid+windowH/2-.049,-.022,unit-.022,.077,.034,0xffedb3,{...pane,upper:true});
         if(k)part(center-unit/2,mid,.009,.021,windowH,.046,timber);
       }
       part(u,mid+windowH/2-.101,.018,pitch-.064,.031,.061,timber);
       for(const end of [-1,1])part(u,mid+end*windowH/2,.013,pitch-.018,.043,.168,timber);
-      part(u,mid-windowH/2-.019,.072,pitch-.045,.038,.149,lit?0xcf8a48:ridge);
+      part(u,mid-windowH/2-.019,.072,pitch-.045,.038,.149,preferred?0xcf8a48:ridge);
       part(u-pitch/2,mid,.055,.067,height-.13,.092,paint);
       part(u-pitch/2,top-.165,.096,.15,.083,.154,timber);
       part(u-pitch/2,top-.114,.146,.23,.056,.194,gold);
       // Each activity leaves a different craft in the timber frame.
-      if(station==='research'){
+      if(motif==='garden'&&j%2===0){
+        part(u,y+.196,inset*.71,pitch*.9,.126,.19,paint);
+        for(let k=-1;k<=1;k++){
+          const h=.12+.13*randomDetail();
+          part(u+k*pitch*.265,y+.24+h/2,inset*.73,pitch*.25,h,.17,k?0x2a7954:0x83aa54);
+          if((j+face+stamp)%3===0)part(u+k*pitch*.265,y+.24+h,inset*.73,.105,.086,.111,0xff9e9a);
+        }
+      }
+      if(pitch<.39)continue;
+      if(motif==='orrery'&&(face+j)%3===0){
+        const size=Math.min(windowH,pitch)*.81;
+        b.rim(x+u*cos+(offset+.09)*s,mid,z-u*s+(offset+.09)*cos,size,size,gold).y=angle;
+        part(u,mid,.09,.069,.069,.075,jewel,true);
+      }else if(motif==='kiln'&&face%2===0){
+        part(u,mid,.065,pitch*.34,windowH+.092,.148,paint);
+        for(const sign of [-1,1])part(u,mid+sign*windowH*.39,.15,pitch*.39,.052,.034,gold);
+      }else if(motif==='lodge'&&face%2===0&&j%2===0){
+        for(const sign of [-1,1]){
+          const u0=u+sign*pitch*.24;
+          part(u0,top-.166,.18,pitch*.57,.083,.42,tile).z=-sign*.51;
+          part(u0,top-.181,.394,pitch*.57,.044,.042,ridge).z=-sign*.51;
+        }
+      }else if(motif==='junk'&&j%2===0){
+        for(let k=-1;k<=1;k++)part(u+k*pitch*.29,top-.24,.136,pitch*.27,.28,.033,k?paint:cream).x=-.22;
+      }else if(station==='research'){
         part(u,mid,.071,pitch,.035,.12,timber);
         for(let k=-1;k<=1;k++){
           const h=.077+randomDetail()*.082;
@@ -1066,24 +1186,31 @@ function course(b,record,x,y,z,w,d,palette){
       }else if(station==='dock'){
         const cloth=j%2?paint:ridge;
         for(const sign of [-1,1])part(u+sign*pitch*.211,top-.271,.068,pitch*.39,.24,.048,cloth);
-        part(u,top-.272,.099,.096,.094,.025,gold).y=Math.PI/4;
+        slant(part(u,top-.272,.099,.096,.094,.025,gold),Math.PI/4);
       }else if(station==='build'){
         for(let k=1;k<=3;k++)part(u+pitch*(k/4-.5),mid,.053,.027,windowH,.027,timber);
       }else if(station==='chat'){
         part(u,mid-.064,.071,pitch-.067,.029,.026,timber);
       }
     }
+    if(gallery&&inset>.13){
+      const rail=inset+.033;
+      part(0,y+.326,rail,span+(drum?rail*.53:rail*2),.044,.059,ridge);
+      for(let k=0;k<bays;k++)part(pitch*(k+.5)-span/2,y+.222,rail,.046,.205,.047,paint);
+    }
     if(eave){
-      const tilt=r=>{if(along)r.z=-side*.29;else r.x=side*.29;};
-      tilt(part(0,top-.066,.164,span+.32,.073,.361,tile));
-      part(0,top-.12,.342,span+.39,.042,.046,gold);
+      const reach=motif==='spire'?.41:motif==='kiln'?.19:.32;
+      const lip=drum?reach*.4:reach;
+      part(0,top-.066,reach/2,span+lip,.073,reach+.04,tile).x=.29;
+      part(0,top-.12,reach,span+lip+.04,.042,.046,gold);
       const count=Math.ceil(span/.32);
       for(let j=0;j<count;j++){
         const u=span*((j+.5)/count-.5);
-        tilt(part(u,top-.038,.195,.073,.053,.347,ridge));
+        part(u,top-.038,reach*.55,.073,.053,reach,ridge).x=.29;
       }
     }
   }
+  if(drum)return height;
   for(const a of [-1,1])for(const c of [-1,1]){
     const px=x+a*w/2,pz=z+c*d/2;
     b.tube(px,mid,pz,.15,height-.14,paint);
@@ -1144,7 +1271,7 @@ export function building(parent,p,existing=p.additions?.length??0){
   for(const s of [-1,1]){
     base.box(s*3.19,1.76,-.53,.14,1.64,4.29,timber);
     for(let i=0;i<6;i++){
-      base.box(s*3.19,1.84,-2.27+i*.69,.2,1.07,.57,light,true);
+      base.box(s*3.19,1.84,-2.27+i*.69,.2,1.07,.57,light,'shoji');
       base.box(s*3.19,1.83,-2.27+i*.69,.22,.07,.59,ink);
     }
   }
@@ -1185,7 +1312,7 @@ export function building(parent,p,existing=p.additions?.length??0){
     annex.box(x,h*.52,back,w*.84,h*.57,.085,ink);
     for(let j=0;j<panes;j++){
       const px=x+w*.78*((j+.5)/panes-.5);
-      annex.box(px,h*.52,back-.06,w*.78/panes-.068,h*.46,.06,palette[4],true);
+      annex.box(px,h*.52,back-.06,w*.78/panes-.068,h*.46,.06,palette[4],'shoji');
     }
     for(const y of [.24,.56,.79])annex.box(x,h*y,back-.12,w*.88,.073,.08,timber);
     annex.box(x,h*.82,back-.12,w*.96,.09,.36,tile).x=-.21;
@@ -1211,7 +1338,7 @@ export function building(parent,p,existing=p.additions?.length??0){
       const panes=2+facets;
       for(let i=0;i<panes;i++){
         const px=x+w*((i+.5)/panes-.5);
-        annex.box(px,h*.54,front,w*.71/panes,h*.48,.08,palette[4],true);
+        annex.box(px,h*.54,front,w*.71/panes,h*.48,.08,palette[4],'shoji');
         annex.box(px,h*.58,front+.06,w*.85/panes,.065,.06,timber);
       }
       for(const s of [-1,1])annex.tube(x+s*w*.455,h/2,front,.13,h,gold);
@@ -1243,7 +1370,7 @@ export function building(parent,p,existing=p.additions?.length??0){
       const window=(row+facets)%3===1;
       if(facets===2){
         const r=Math.min(wide,deep)/2;
-        b.tube(px+dx,y,pz+dz,2*r,rise-.012,window?palette[4]:palette[2],window);
+        b.tube(px+dx,y,pz+dz,2*r,rise-.012,window?palette[4]:palette[2],window?'shoji':false);
         for(let k=0;k<12;k++){
           const a=k*Math.PI/6;
           b.box(px+dx+r*Math.sin(a),y,pz+dz+r*Math.cos(a),.095,rise,.11,timber).y=a;
@@ -1258,9 +1385,9 @@ export function building(parent,p,existing=p.additions?.length??0){
         for(let j=0;j<count;j++){
           const bx=px+dx+wide*((j+.5)/count-.5);
           const glass=window&&j>0&&j<count-1&&(j+facets)%4!==0;
-          b.box(bx,y,pz+dz+side*deep/2,wide/count-.021,rise-.03,.13,glass?palette[4]:palette[2],glass);
+          b.box(bx,y,pz+dz+side*deep/2,wide/count-.021,rise-.03,.13,glass?palette[4]:palette[2],glass?'shoji':false);
         }
-        for(let j=0;j<5;j++)b.box(px+dx+side*wide/2,y,pz+dz+deep*(j-2)/5,.14,rise-.03,deep/5-.02,window?palette[4]:palette[2],window);
+        for(let j=0;j<5;j++)b.box(px+dx+side*wide/2,y,pz+dz+deep*(j-2)/5,.14,rise-.03,deep/5-.02,window?palette[4]:palette[2],window?'shoji':false);
         if(facets===3&&row%3===2){
           b.box(px+dx,y,pz+dz+side*(deep/2+.18),wide+.54,.13,.58,tile).x=side*.31;
           b.box(px+dx,y-.1,pz+dz+side*(deep/2+.45),wide+.57,.059,.08,gold);
@@ -1277,12 +1404,11 @@ export function building(parent,p,existing=p.additions?.length??0){
       let settled=below;
       capRoot=group(roof);
       trim=batch(capRoot);
-      for(const record of records){
-        const above=setback(block,below,record.stamp);
-        const args=[above.z,above.w,above.d,palette];
+      for(const [index,record] of records.entries()){
+        const above=storey(block,below,record,index);
         if(p.additions.indexOf(record)<existing){
           corbels(b,below,above,top+fixed,tile);
-          fixed+=course(b,record,above.x,top+fixed,...args);
+          fixed+=course(b,record,above,top+fixed,palette);
           settled=above;
         }else{
           if(!kit){
@@ -1290,7 +1416,7 @@ export function building(parent,p,existing=p.additions?.length??0){
             kit=batch(extension);
           }
           corbels(kit,below,above,added,tile);
-          added+=course(kit,record,above.x,added,...args);
+          added+=course(kit,record,above,added,palette);
         }
         below=above;
       }
