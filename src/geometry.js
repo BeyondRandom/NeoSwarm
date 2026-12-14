@@ -56,10 +56,15 @@ export function batch(root){
   const rim=(x,y,z,w,h,c)=>shape(wireRim,x,y,z,w,h,w,c);
   const hoop=(x,y,z,w,c)=>shape(ring,x,y,z,w,w,w,c,true);
   const peak=(x,y,z,w,h,c)=>shape(cone,x,y,z,w,h,w,c);
-  function finish(onPart){
+  // Keep course boundaries across material batches without extra draw calls.
+  function checkpoint(index){
+    for(const shape of shapes.values())(shape.ends??=[])[index]=shape.parts.length;
+  }
+  function finish(onPart,spans){
     const part=new T.Object3D(),tint=new T.Color();
-    for(const {geometry,light,parts} of shapes.values()){
+    for(const {geometry,light,parts,ends} of shapes.values()){
       const mesh=new T.InstancedMesh(geometry,light==='obsidian'?obsidian:light?luminous:lit,parts.length);
+      if(spans)spans.push({mesh,ends});
       if(light==='shoji'||typeof light==='object')glazeWindows(mesh,parts);
       else if(parts.length<=48)mesh.userData.bundle=geometry.id+":"+mesh.material.id;
       // Batch leaves are identity transforms. The parent carries the pose.
@@ -74,7 +79,7 @@ export function batch(root){
       mesh.receiveShadow=true;mesh.castShadow=!light;root.add(mesh);
     }
   }
-  return {box,orb,tube,hoop,rim,peak,finish,round:(...args)=>shape(rounded,...args)};
+  return {box,orb,tube,hoop,rim,peak,finish,checkpoint,round:(...args)=>shape(rounded,...args)};
 }
 const timber=0x894437,ink=0x302238,gold=0xf6ab48,cream=0xffe1af,light=0xffda84;
 export function lantern(b,x,y,z){
@@ -1005,8 +1010,10 @@ export function storey(block,below,record,index){
   const drum=facets===2||motif==='orrery'||motif==='kiln';
   const rhythm=2+Math.round(taper*10)%2;
   const landing=(index+facets)%rhythm===0;
-  const gallery=motif==='garden'||(landing&&motif!=='kiln')||station==='dock';
-  const split=!drum&&frame.w>=3.15&&(motif==='gate'?!landing:motif==='mill'&&landing);
+  const interval=3+(facets+Math.round(taper*100))%2;
+  const solid=(index+1+(facets%2))%interval===0;
+  const gallery=!solid&&(motif==='garden'||(landing&&motif!=='kiln')||station==='dock');
+  const split=!solid&&!drum&&frame.w>=3.15&&(motif==='gate'?!landing:motif==='mill'&&landing);
   if(motif==='spire'){
     const taperStep=1-Math.min(.21,index*(.025+taper*.06));
     frame.w*=taperStep;
@@ -1023,7 +1030,7 @@ export function storey(block,below,record,index){
     frame.z=follow(below.z,frame.z,setbackDepth);
   }
   const tall=motif==='gate'||motif==='lodge'||motif==='orrery';
-  return {...frame,drum,motif,gallery,landing,split,
+  return {...frame,drum,motif,gallery,landing,split,solid,
     height:.55+rise*.55+((stamp>>>13)%4)*.065+(tall?.15:0)+(gallery?.09:0)};
 }
 
@@ -1095,14 +1102,14 @@ function course(b,record,frame,y,palette){
       b.tube(x,top-.19,edge,.025,.2,timber);
       b.orb(x,top-.33,edge,.166,.219,.166,glass,true);
     }
-    b.box(x,y+.063,z,frame.w,.112,frame.d,tile);
-    b.box(x,top-.055,z,frame.w+.08,.104,frame.d+.08,ridge);
+    b.box(x,y+.063,z,frame.w,.126,frame.d,tile);
+    b.box(x,top-.055,z,frame.w+.08,.11,frame.d+.08,ridge);
     return height;
   }
   slab(y+height/2,height-.018,-.25,ink);
   slab(y+.059,.118,.13+2*inset,paint);
   slab(y+.129,.026,.16+2*inset,landing?gold:ridge);
-  slab(top-.058,.11,.16+2*inset,tile);
+  slab(top-.058,.116,.16+2*inset,tile);
   const faces=drum?12:4;
   for(let face=0;face<faces;face++){
     // Match the apothem and chord of the actual twelve-sided cylinder.
@@ -1120,6 +1127,28 @@ function course(b,record,frame,y,palette){
     function slant(rotation,a){rotation.z=a;}
     const firstLit=(stamp>>>face)%bays;
     const windowH=height-.314;
+    if(frame.solid){
+      // Recall the foundation's brick courses and narrow ribbon of shoji.
+      const band=height*.29, row=(height-.24-band)/2;
+      const center=y+.13+row+band/2;
+      const clay=blend(lacquer,paint,.32);
+      const blocks=Math.max(1,Math.round(span/.52));
+      for(const sign of [-1,1]){
+        const n=blocks+Number(!drum&&sign>0);
+        for(let j=0;j<n;j++){
+          part(span*((j+.5)/n-.5),center+sign*(band+row)/2,-.05,
+            span/n-.013,row-.012,.16,(j+face)%3?clay:blend(clay,tile,.16));
+        }
+      }
+      for(let j=0;j<blocks;j++){
+        const lit=drum?(face+stamp)%3!==0:j>0&&j<blocks-1&&(j+stamp)%4!==0;
+        part(span*((j+.5)/blocks-.5),center,-.06,span/blocks-.016,band-.018,.14,
+          lit?glass:clay,lit?'shoji':false);
+      }
+      part(0,center-band/2,.035,span,.034,.054,drum?gold:ridge);
+      part(-span/2,y+height/2,.023,.067,height-.12,.081,timber);
+      continue;
+    }
     const panes=pitch>.8?3:pitch>.46?2:1;
     const unit=(pitch-.09)/panes;
     for(let j=0;j<bays;j++){
@@ -1399,6 +1428,7 @@ export function building(parent,p,existing=p.additions?.length??0){
     const records=(p.additions||[]).filter(a=>a.wing===i);
     if(records.length){
       let fixed=0,added=0,extension,kit;
+      const floors=[],spans=[];
       let below={x:px+dx,z:pz+dz,w:wide,d:deep};
       const origin=below;
       let settled=below;
@@ -1415,16 +1445,18 @@ export function building(parent,p,existing=p.additions?.length??0){
             extension=group(roof,0,top+fixed,0);
             kit=batch(extension);
           }
+          floors.push({bottom:added,height:above.height,dx:above.x-below.x,dz:above.z-below.z});
           corbels(kit,below,above,added,tile);
           added+=course(kit,record,above,added,palette);
+          kit.checkpoint(floors.length-1);
         }
         below=above;
       }
       capRoot.position.set(settled.x-origin.x,fixed,settled.z-origin.z);
       if(!i)chimneyParent=capRoot;
       if(kit){
-        kit.finish();
-        lifts.push({extension,capRoot,fixed,added,start:capRoot.position.clone(),
+        kit.finish(null,spans);
+        lifts.push({floors,spans,extension,capRoot,fixed,added,start:capRoot.position.clone(),
           end:new T.Vector3(below.x-origin.x,fixed+added,below.z-origin.z)});
       }
     }

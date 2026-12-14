@@ -6,45 +6,46 @@ export function sharedCourses(before,after){
   return n;
 }
 
-// Keep the completed transforms immutable. Only the new pieces need a
-// construction pose, and only while the roof is lifted.
-function prepare({extension,added}){
-  return extension.children.map(mesh=>{
-    mesh.computeBoundingSphere();
-    const rest=mesh.instanceMatrix.array.slice();
-    const timing=new Float32Array(mesh.count);
-    for(let i=0;i<mesh.count;i++){
-      const j=i*16;
-      const height=MathUtils.clamp(rest[j+13]/added,0,1);
-      const sweep=.5+.5*Math.sin(rest[j+12]*1.7+rest[j+14]*.83);
-      timing[i]=.09+.52*height+.09*sweep+(mesh.userData.shoji?.09:0);
-    }
-    return {mesh,rest,timing};
-  });
-}
-
+// A floor opens from its sill. Its roof follows the same vertical and
+// lateral transform, even when a single update adds several offset rooms.
 export function assemble(lifts,t){
-  // Lift the original roof clear of the work, then seat it on the new sill.
-  const rise=MathUtils.smoothstep(t,0,.68);
-  const clearance=.32*MathUtils.smoothstep(t,0,.25)*(1-MathUtils.smoothstep(t,.78,1));
-  for(const lift of lifts){
-    const {capRoot,start,end,extension}=lift;
-    capRoot.position.lerpVectors(start,end,rise);
-    capRoot.position.y+=clearance;
+  for(const {capRoot,start,end,extension,floors,spans} of lifts){
     extension.visible=t>0;
-    if(!extension.visible)continue;
-    lift.parts??=prepare(lift);
-    for(const {mesh,rest,timing} of lift.parts){
+    capRoot.position.copy(start);
+    if(t<=0)continue;
+    const progress=MathUtils.smoothstep(t,0,1)*floors.length;
+    const index=Math.min(Math.floor(progress),floors.length-1);
+    const {bottom,height,dx,dz}=floors[index];
+    const size=progress-index;
+    for(let i=0;i<index;i++){
+      capRoot.position.x+=floors[i].dx;
+      capRoot.position.z+=floors[i].dz;
+    }
+    capRoot.position.x+=dx*size;
+    capRoot.position.z+=dz*size;
+    capRoot.position.y+=bottom+height*size;
+    if(t>=1)capRoot.position.copy(end);
+    for(const span of spans){
+      const {mesh,ends}=span;
       const attr=mesh.instanceMatrix;
-      if(t===1)attr.array.set(rest);
-      else for(let i=0;i<mesh.count;i++){
+      if(!span.rest){
+        mesh.computeBoundingSphere();
+        span.rest=attr.array.slice();
+      }
+      const {rest}=span;
+      const first=ends[index-1]??0;
+      mesh.count=size>0?(ends[index]??0):first;
+      attr.array.set(rest.subarray(0,mesh.count*16));
+      if(size<1)for(let i=first;i<mesh.count;i++){
         const j=i*16;
-        const size=MathUtils.smoothstep(t,timing[i],timing[i]+.19);
-        for(let k=0;k<11;k++)attr.array[j+k]=rest[j+k]*size;
-        attr.array[j+13]=rest[j+13]+.16*(1-size);
+        // Scale the world-up row, including tilted rafters and brackets.
+        for(const k of [1,5,9])attr.array[j+k]*=size;
+        attr.array[j+12]-=dx*(1-size);
+        attr.array[j+13]=bottom+(rest[j+13]-bottom)*size;
+        attr.array[j+14]-=dz*(1-size);
       }
       attr.needsUpdate=true;
+      if(t>=1)delete span.rest;
     }
-    if(t===1)delete lift.parts;
   }
 }

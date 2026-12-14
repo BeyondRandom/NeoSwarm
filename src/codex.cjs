@@ -80,7 +80,7 @@ class Codex {
       } catch { /* Stdout may contain a transient diagnostic. */ }
     }, id => this.pending.get(id)?.reject(Object.assign(new Error('Codex reply too large'),{code:'REPLY_LIMIT'})));
     this.ready = this.request('initialize', {
-      clientInfo: { name: 'neoswarm', title: 'NeoSwarm', version: '0.22.5' },
+      clientInfo: { name: 'neoswarm', title: 'NeoSwarm', version: '0.22.6' },
       capabilities: { experimentalApi: true }
     })
       .then(() => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'initialized' }) + '\n'))

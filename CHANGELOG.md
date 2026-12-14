@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.22.6](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.6) · Rising Rooflines
+
+December 13, 2026 · [Gallery](docs/GALLERY.md#harbor-lights) · [Compare changes](https://github.com/BeyondRandom/NeoSwarm/compare/v0.22.5...v0.22.6)
+
+- Roofs now ride on the uppermost floor as a workshop grows or retracts. When several rooms arrive together, they rise one at a time from the floor below, including on offset wings.
+- Every third or fourth addition echoes the foundation with painted brickwork, timber posts and a narrow band of lit windows. Each wing’s shape and taper set the rhythm.
+- Existing foundations, saved project histories and growth milestones stay in place. The updated renderer applies the new details to existing towers too.
+
 ## [v0.22.5](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.5) · Harbor Lights
 
 December 13, 2026 · [Art update](docs/GALLERY.md#harbor-lights) · [Compare changes](https://github.com/BeyondRandom/NeoSwarm/compare/v0.22.4...v0.22.5)

@@ -6,7 +6,7 @@ These views come from the NeoSwarm renderer. Synthetic conversations and tool ca
 
 ## Harbor Lights
 
-**Art update · v0.22.5** · [Release notes](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.5) · [Changelog](../CHANGELOG.md)
+**Art update · v0.22.6** · [Release notes](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.6) · [Changelog](../CHANGELOG.md)
 
 ![Twelve workshops overlooking the evening ferry](media/harbor-lights/glow.jpg)
 
@@ -30,7 +30,7 @@ Three windows wind up the tower. Turn the camera sideways and the brickwork hide
 
 ### Twelve projects, three stages
 
-These are the same twelve projects. Follow the round towers as new work adds rooms between the original workshops and their roofs.
+These are the same twelve projects, photographed after each stage of construction settled. Follow the round towers as new work adds rooms between the original workshops and their roofs.
 
 ![The first workshops on the waterfront](media/harbor-lights/first.jpg)
 

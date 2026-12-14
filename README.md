@@ -7,7 +7,9 @@
 
 **Watch your Codex projects grow into a town.** Each local project gets its own workshop. Zoom through the roof to see the crew, hover over a worker to check their assignment, or open **Logs** for the conversation and commands.
 
-## Art update · v0.22.5 · Harbor Lights
+## Art update · v0.22.6 · Rising Rooflines
+
+Watch the observatory climb as each new room takes shape beneath it. Bands of painted brick and narrow windows return every three or four stories, following the shape of each tower.
 
 Follow the ferry past the painted brick lighthouse. Three arched windows trace the staircase inside. At the market, paper koi sway above the pier. Look up at the workshops after dusk and you might catch a shadow crossing a lit window.
 
@@ -17,7 +19,7 @@ Follow the ferry past the painted brick lighthouse. Three arched windows trace t
 | :---: | :---: |
 | ![Glowing paper fish over the pier](docs/media/harbor-lights/line.jpg) | ![Warm windows in a round tower above striped market stalls](docs/media/harbor-lights/paper.jpg) |
 
-[See all 14 new photographs](docs/GALLERY.md#harbor-lights) · [Changelog](CHANGELOG.md) · [Get v0.22.5](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.5)
+[See all 14 photographs](docs/GALLERY.md#harbor-lights) · [Changelog](CHANGELOG.md) · [Get v0.22.6](https://github.com/BeyondRandom/NeoSwarm/releases/tag/v0.22.6)
 
 ## After the Rain
 
@@ -29,9 +31,9 @@ Follow the ferry past the painted brick lighthouse. Three arched windows trace t
 
 ## From a first message to a skyline
 
-<img width="100%" src="docs/media/growth.gif" alt="The observatory roof lifts as new floors assemble beneath it">
+<img width="100%" src="docs/media/growth.gif" alt="A rooftop cherry garden rises with each new floor above the market">
 
-The first conversation and its tools shape the foundation. As messages and actions accumulate, the roof lifts, new rooms assemble and the windows light up. Look closely for offset wings, bookshelves and lanterns. The original footprint stays put. After ten additions, only the lookout changes. Your designs are saved locally.
+The first conversation and its tools shape the foundation. As messages and actions accumulate, new rooms lift the rooftop garden and the windows light up. Look closely for offset wings, bookshelves and lanterns. The original footprint stays put. After ten additions, only the lookout changes. Your designs are saved locally.
 
 ## Inside a workshop
 

@@ -331,3 +331,56 @@ test('A-frame tiles stay separated along both slopes at every lodge pitch',async
     }
   }
 });
+
+test('the roof stays on a full-width floor plate during growth and retraction',async()=>{
+  const {assemble}=await import('../src/construction.js');
+  const {T,building}=await import('../src/geometry.js');
+  const base=growWorkshop('x',{a:samples(1)});
+  const {plan}=growWorkshop('x',{a:samples(4209)},base.state);
+  for(const existing of [0,2]){
+    const {lifts}=building(new T.Group(),plan,existing);
+    assert.ok(lifts.some(l=>l.floors.length>1));
+    for(const t of [.001,.12,.38,.5,.92,1,.89,.4,.01,0,1]){
+      assemble(lifts,t);
+      for(const lift of lifts){
+        const {capRoot,extension,start,end}=lift;
+        if(!t){assert.equal(extension.visible,false);continue;}
+        const roof=capRoot.position;
+        if(t===1)assert.ok(roof.equals(end));
+        const level=roof.y-start.y;
+        const trim=capRoot.children[0].instanceMatrix.array;
+        let supported=false;
+        for(const mesh of extension.children){
+          const a=mesh.instanceMatrix.array;
+          for(let j=0;j<mesh.count*16;j+=16){
+            assert.ok(a[j+13]<=level+.12);
+            if(a[j]>.5&&a[j+10]>.5&&Math.abs(a[j+13]+a[j+5]/2-level)<1e-5){
+              assert.ok(Math.abs(a[j+12]-roof.x-trim[12])<1e-5);
+              assert.ok(Math.abs(a[j+14]-roof.z-trim[14])<1e-5);
+              supported=true;
+            }
+          }
+        }
+        assert.ok(supported,'missing support at '+t);
+      }
+    }
+  }
+});
+
+test('solid courses recur at a stable interval inherited from the wing',async()=>{
+  const {storey}=await import('../src/geometry.js');
+  const intervals=new Set();
+  for(const facets of [0,1,2,3]){
+    const block={x:0,z:0,w:6,d:4,facets,taper:.2,rise:.32,motif:'garden'};
+    const rows=[];
+    for(let i=0;i<10;i++){
+      const layer=storey(block,block,{stamp:i*7919,station:'dock'},i);
+      assert.equal(layer.gallery,!layer.solid);
+      if(layer.solid)rows.push(i);
+    }
+    const interval=rows[1]-rows[0];
+    assert.ok(rows.slice(1).every((r,i)=>r-rows[i]===interval));
+    intervals.add(interval);
+  }
+  assert.deepEqual(intervals,new Set([3,4]));
+});
